@@ -50,7 +50,10 @@ jobs:
 
           while IFS= read -r file; do
             case "$file" in
-              internal/provider/claude/Dockerfile|internal/provider/codex/Dockerfile)
+              internal/provider/claude/Dockerfile|\
+              internal/provider/codex/Dockerfile|\
+              internal/provider/opencode/Dockerfile|\
+              internal/provider/runtime/Dockerfile)
                 ;;
               *)
                 echo "Skipping release: unrelated file $file"
