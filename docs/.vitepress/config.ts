@@ -21,7 +21,10 @@ export default defineConfig({
       },
       {
         text: 'Configuration',
-        items: [{ text: 'Overview', link: '/configuration/' }]
+        items: [
+          { text: 'Overview', link: '/configuration/' },
+          { text: 'Global configuration and inheritance', link: '/configuration/inheritance' }
+        ]
       }
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/pixel365/gondon' }],

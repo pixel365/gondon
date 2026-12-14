@@ -75,7 +75,8 @@ used. An existing user file must be readable and contain valid YAML.
 
 A project file is always required. Selecting a project file with `--config`
 still applies the optional user defaults. Merge behavior depends on the setting;
-inspect the effective configuration to see the result.
+see [global configuration and inheritance](./inheritance.md) for merge rules and
+examples, and inspect the effective configuration to see the result.
 
 ### Loading order
 
