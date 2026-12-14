@@ -14,7 +14,10 @@ export default defineConfig({
     sidebar: [
       {
         text: 'Getting started',
-        items: [{ text: 'Installation', link: '/installation' }]
+        items: [
+          { text: 'Installation', link: '/installation' },
+          { text: 'Quick start', link: '/quick-start' }
+        ]
       }
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/pixel365/gondon' }],

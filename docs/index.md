@@ -9,18 +9,10 @@ additional tooling, mounts, and network settings.
 
 ## Getting started
 
-Follow the [installation guide](./installation.md) to install GONDON and check
-that Docker is available to your user.
-
-From your project directory, create a configuration and start an agent:
-
-```sh
-gondon init
-gondon check
-gondon claude
-```
-
-Use `gondon codex` or `gondon opencode` to start another provider.
+1. Follow the [installation guide](./installation.md) to install GONDON and check
+   that Docker is available to your user.
+2. Follow the [quick start](./quick-start.md) to configure your project and run
+   your first agent session.
 
 ## Learn more
 
