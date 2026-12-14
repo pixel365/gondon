@@ -5,6 +5,7 @@ controlled mounts and observable HTTP(S) egress.
 
 [![CI](https://github.com/pixel365/gondon/actions/workflows/go.yml/badge.svg?branch=main)](https://github.com/pixel365/gondon/actions/workflows/go.yml)
 [Releases](https://github.com/pixel365/gondon/releases/latest) ·
+[Documentation](https://pixel365.github.io/gondon/) ·
 [Security](.github/SECURITY.md) ·
 [Contributing](CONTRIBUTING.md)
 

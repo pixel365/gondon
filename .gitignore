@@ -6,3 +6,7 @@ dist/
 *.out
 *.log
 .gondon.y*ml
+
+docs/node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/

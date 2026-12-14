@@ -33,6 +33,27 @@ Thank you for your interest in contributing to [gondon](https://github.com/pixel
    ```
 5. **Push your changes** to your fork and create a Pull Request (PR).
 
+## Documentation
+
+The documentation site uses VitePress. Install Node.js 22 or later, then run
+these commands from the repository root:
+
+```sh
+cd docs
+npm ci
+npm run dev
+```
+
+To build the site and preview the generated files, run from `docs/`:
+
+```sh
+npm run build
+npm run preview
+```
+
+Pages are written in English as Markdown files in `docs/`. Site settings and
+navigation are configured in `docs/.vitepress/config.ts`.
+
 ## Pull Request Requirements
 
 - PRs should be small and focused on a single task.

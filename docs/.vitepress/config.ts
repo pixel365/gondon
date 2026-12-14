@@ -1,0 +1,26 @@
+import { defineConfig } from 'vitepress'
+
+export default defineConfig({
+  title: 'GONDON',
+  description: 'Run coding agents in isolated, reproducible Docker project environments.',
+  lang: 'en-US',
+  base: '/gondon/',
+
+  themeConfig: {
+    nav: [
+      { text: 'Home', link: '/' },
+      { text: 'Guide', link: '/installation' }
+    ],
+    sidebar: [
+      {
+        text: 'Getting started',
+        items: [{ text: 'Installation', link: '/installation' }]
+      }
+    ],
+    socialLinks: [{ icon: 'github', link: 'https://github.com/pixel365/gondon' }],
+    search: { provider: 'local' },
+    editLink: {
+      pattern: 'https://github.com/pixel365/gondon/edit/main/docs/:path'
+    }
+  }
+})
