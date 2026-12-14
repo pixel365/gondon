@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 800" role="img" aria-labelledby="title description">
+  <title id="title">Configuration loading order</title>
+  <desc id="description">Select a required project file using --config or the default filenames. If the optional global config.yaml exists, load it first. Apply project settings over global defaults, validate the configuration, and resolve paths to obtain the effective configuration.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect width="680" height="800" rx="16" fill="#f8fafc"/>
+
+  <g fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M 340 120 V 158"/>
+    <path d="M 190 230 H 150 V 336"/>
+    <path d="M 490 230 H 590 V 450 H 340 V 476"/>
+    <path d="M 150 416 V 450 H 340 V 476"/>
+    <path d="M 340 566 V 600"/>
+    <path d="M 340 674 V 710"/>
+  </g>
+
+  <g stroke="#64748b" stroke-width="1.5">
+    <rect x="110" y="24" width="460" height="96" rx="10" fill="#fff"/>
+    <path d="M 340 160 L 490 230 L 340 300 L 190 230 Z" fill="#fef3c7"/>
+    <rect x="20" y="338" width="260" height="78" rx="10" fill="#fff"/>
+    <rect x="110" y="478" width="460" height="88" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="110" y="602" width="460" height="72" rx="10" fill="#fff"/>
+    <rect x="160" y="712" width="360" height="60" rx="30" fill="#dcfce7" stroke="#15803d"/>
+  </g>
+
+  <g fill="#0f172a" font-family="system-ui, sans-serif" font-size="17" text-anchor="middle">
+    <text x="340" y="53">Select project configuration</text>
+    <text x="340" y="81" font-size="14">--config or the current directory</text>
+    <text x="340" y="105" font-size="14">.gondon.yaml / .gondon.yml</text>
+
+    <text x="340" y="224">Global config.yaml</text>
+    <text x="340" y="248">exists?</text>
+    <text x="163" y="218" font-size="15">Yes</text>
+    <text x="540" y="218" font-size="15">No</text>
+
+    <text x="150" y="371">Load global configuration</text>
+    <text x="150" y="396" font-size="14">User defaults</text>
+
+    <text x="340" y="514">Load and apply project configuration</text>
+    <text x="340" y="542" font-size="14">Project values override user defaults</text>
+
+    <text x="340" y="633">Validate configuration</text>
+    <text x="340" y="657">and resolve paths</text>
+
+    <text x="340" y="749">Effective configuration</text>
+  </g>
+</svg>

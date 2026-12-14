@@ -16,8 +16,11 @@ additional tooling, mounts, and network settings.
 
 ## Learn more
 
-The documentation site is under development. For configuration details, commands,
-and the security model, see the
+Read the [configuration overview](./configuration/index.md) to learn how to
+select a configuration file, inspect effective settings, and validate changes.
+
+The documentation site is under development. For detailed configuration examples,
+the command reference, and the security model, see the
 [project README](https://github.com/pixel365/gondon#readme).
 
 Report problems and suggest improvements in

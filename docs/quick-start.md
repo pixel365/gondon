@@ -106,3 +106,8 @@ gondon claude
 GONDON reuses the prepared image when its build configuration has not changed.
 Changing the base-image configuration or provider setup creates a new prepared
 image automatically on the next launch.
+
+## Next steps
+
+Read the [configuration overview](./configuration/index.md) to customize your
+project environment and inspect the settings GONDON applies.

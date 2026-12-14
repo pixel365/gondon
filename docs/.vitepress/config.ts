@@ -18,6 +18,10 @@ export default defineConfig({
           { text: 'Installation', link: '/installation' },
           { text: 'Quick start', link: '/quick-start' }
         ]
+      },
+      {
+        text: 'Configuration',
+        items: [{ text: 'Overview', link: '/configuration/' }]
       }
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/pixel365/gondon' }],
