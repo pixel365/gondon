@@ -6,8 +6,28 @@ permissions:
 on:
   push:
     branches: ["**"]
+    paths:
+      - "**/*.go"
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
+      - "go.work"
+      - "go.work.sum"
+      - "Makefile"
+      - ".github/workflows/go.yml"
   pull_request:
     branches: ["**"]
+    paths:
+      - "**/*.go"
+      - "cmd/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
+      - "go.work"
+      - "go.work.sum"
+      - "Makefile"
+      - ".github/workflows/go.yml"
 
 jobs:
   test:
