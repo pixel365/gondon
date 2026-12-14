@@ -10,7 +10,7 @@ ARG RTK_VERSION=1.3.0
 # renovate: datasource=github-releases depName=astral-sh/uv
 ARG UV_VERSION=0.13.15
 # renovate: datasource=github-releases depName=mikefarah/yq
-ARG YQ_VERSION=4.54.3
+ARG YQ_VERSION=4.55.1
 ARG PROVIDER_PACKAGES=""
 ARG TOOL_PACKAGES="bash \
     ca-certificates \
