@@ -52,7 +52,7 @@ digest, GONDON references the image by name and tag.
 | `image` | Set the base image name, tag, and optional digest. |
 | `prepare.dockerfiles` | Add Dockerfile fragments for every provider. |
 | `mounts` | Mount additional host files or directories for every provider. |
-| `providers.<name>` | Configure a provider's mounts, [environment variable names](./environment-variables.md), Dockerfile fragments, and network additions. |
+| `providers.<name>` | Configure a provider's mounts, [environment file and variable filter](./environment-variables.md), Dockerfile fragments, and network additions. |
 | `network.policy` | Define the default HTTP(S) egress action and hostname allow/deny rules. |
 | `network.audit` | Configure HTTP(S) audit logs, redaction, and retention. |
 
@@ -87,9 +87,10 @@ stops the command.
 
 ## Paths in configuration files
 
-Relative mount sources, Dockerfile fragment paths, and audit log directories
-are resolved from the directory containing the file that supplied them. An
-inherited path remains relative to the user configuration file's directory.
+Relative mount sources, Dockerfile fragment paths, `env_file` paths, and audit
+log directories are resolved from the directory containing the file that
+supplied them. An inherited path remains relative to the user configuration
+file's directory.
 
 These paths support `${NAME}` environment variable expansion. Referenced
 variables must be set and nonempty. Mount sources and Dockerfile fragments used
@@ -107,6 +108,8 @@ The command writes YAML to standard output with resolved absolute paths and
 does not connect to Docker. Provider `env` lists contain variable names; their
 values are not printed. The resulting configuration must pass validation,
 including checks for referenced mount sources and Dockerfile fragments.
+Environment files are read only when starting the selected provider. An explicit
+`env: []` is retained in the output to preserve its filtering behavior.
 
 To see which global settings were overridden by the project, run:
 

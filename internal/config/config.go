@@ -38,10 +38,28 @@ type Config struct {
 }
 
 type ProviderConfig struct {
+	EnvFile     string                  `yaml:"env_file,omitempty"`
 	Dockerfiles []string                `yaml:"dockerfiles,omitempty"`
 	Env         []string                `yaml:"env,omitempty"`
 	Mounts      []Mount                 `yaml:"mounts,omitempty"`
 	Network     networkpolicy.Additions `yaml:"network,omitempty"`
+}
+
+func (configuration ProviderConfig) MarshalYAML() (any, error) {
+	type providerConfig ProviderConfig
+	var node yaml.Node
+	if err := node.Encode(providerConfig(configuration)); err != nil {
+		return nil, err
+	}
+
+	if configuration.Env != nil && len(configuration.Env) == 0 {
+		node.Content = append(node.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "env"},
+			&yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"},
+		)
+	}
+
+	return &node, nil
 }
 
 type PrepareConfig struct {
@@ -372,6 +390,9 @@ func Load(filePath string) (Config, error) {
 	if err := configuration.resolveDockerfilePaths(configurationDirectory); err != nil {
 		return Config{}, fmt.Errorf("resolve config Dockerfiles in file %q: %w", filePath, err)
 	}
+	if err := configuration.resolveEnvFiles(configurationDirectory); err != nil {
+		return Config{}, fmt.Errorf("resolve config env files in file %q: %w", filePath, err)
+	}
 	if err := configuration.resolveAuditLogDirectory(configurationDirectory); err != nil {
 		return Config{}, fmt.Errorf("resolve config network audit in file %q: %w", filePath, err)
 	}
@@ -407,6 +428,35 @@ func (c *Config) resolveDockerfilePaths(directory string) error {
 	}
 
 	return nil
+}
+
+func (c *Config) resolveEnvFiles(directory string) error {
+	for _, name := range c.providerNames() {
+		provider := c.Providers[name]
+		filePath, err := resolveEnvFilePath(provider.EnvFile, directory)
+		if err != nil {
+			return fmt.Errorf("provider %q env_file: %w", name, err)
+		}
+		provider.EnvFile = filePath
+		c.Providers[name] = provider
+	}
+
+	return nil
+}
+
+func resolveEnvFilePath(filePath, directory string) (string, error) {
+	if filePath == "" {
+		return "", nil
+	}
+	filePath, err := expandEnvironmentVariables(filePath)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsAbs(filePath) {
+		filePath = filepath.Join(directory, filePath)
+	}
+
+	return filepath.Clean(filePath), nil
 }
 
 func (c *Config) resolveAuditLogDirectory(directory string) error {

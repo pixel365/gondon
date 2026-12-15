@@ -358,6 +358,28 @@ empty values are preserved. Values are not stored in the configuration or
 prepared images. GONDON-managed variables, such as `HOME` and active network proxy
 settings, cannot be overridden.
 
+Set `env_file` to read values from an explicitly selected dotenv file:
+
+```yaml
+providers:
+  claude:
+    env_file: ./.env
+```
+
+Without an `env` list, all names from the file are imported. With an `env` list,
+only those names are forwarded, using the host environment first and the file
+as a fallback. An explicitly empty host value takes precedence too. `env: []`
+forwards no user variables; `env: null` removes an inherited filter. In full
+import mode, host variables are considered only for names present in the file.
+
+The file path is relative to the configuration file that supplied it and
+supports `${NAME}` expansion. The file is read on each launch of that provider;
+missing or malformed files cause an error. It supports assignments, quotes, and
+comments without variable interpolation or shell execution. `gondon config`
+prints the resolved path and preserves explicit `env: []`, without reading file
+contents. See [environment variables](docs/configuration/environment-variables.md)
+for supported syntax and examples.
+
 ### Network policy
 
 `network.policy` controls HTTP(S) and WebSocket egress through the isolated

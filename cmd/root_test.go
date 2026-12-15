@@ -24,12 +24,13 @@ import (
 )
 
 const (
-	checkCommand   = "check"
-	configCommand  = "config"
-	configFlag     = "--config"
-	helpCommand    = "help"
-	validConfig    = "version: 1\nimage:\n  name: example/image\n  tag: latest\n"
-	versionCommand = "version"
+	checkCommand    = "check"
+	configCommand   = "config"
+	configFlag      = "--config"
+	helpCommand     = "help"
+	validConfig     = "version: 1\nimage:\n  name: example/image\n  tag: latest\n"
+	versionCommand  = "version"
+	verboseLongFlag = "--verbose"
 )
 
 func TestRootCommandAllowsMissingDefaultConfigFile(t *testing.T) {
@@ -117,7 +118,7 @@ func TestRootCommandChecksExplicitConfigFile(t *testing.T) {
 
 func TestRootCommandPrintsEffectiveConfig(t *testing.T) {
 	for _, fileName := range []string{".gondon.yaml", "selected.yaml"} {
-		for _, verboseFlag := range []string{"", "--verbose", "-v"} {
+		for _, verboseFlag := range []string{"", verboseLongFlag, "-v"} {
 			t.Run(fileName+"/"+verboseFlag, func(t *testing.T) {
 				directory := t.TempDir()
 				changeWorkingDirectory(t, directory)
@@ -189,6 +190,35 @@ providers:
 	}
 }
 
+func TestRootCommandPrintsEnvFileWithoutValuesAndPreservesEmptyFilter(t *testing.T) {
+	for _, filter := range []string{"", "    env: []\n"} {
+		t.Run(filter, func(t *testing.T) {
+			directory := t.TempDir()
+			changeWorkingDirectory(t, directory)
+			filePath := filepath.Join(directory, ".env")
+			require.NoError(t, os.WriteFile(filePath, []byte("CONFIG_TEST_API_KEY=file-value-not-for-output\n"), 0o600))
+			contents := validConfig + "providers:\n  claude:\n    env_file: ./.env\n" + filter
+			require.NoError(t, os.WriteFile(filepath.Join(directory, ".gondon.yaml"), []byte(contents), 0o600))
+			var out bytes.Buffer
+			cmd := newRootCommand(unavailableDockerClientFactory)
+			cmd.SetArgs([]string{configCommand, verboseLongFlag})
+			cmd.SetOut(&out)
+
+			require.NoError(t, cmd.Execute())
+			assert.NotContains(t, out.String(), "file-value-not-for-output")
+			var configuration config.Config
+			require.NoError(t, yaml.Unmarshal(out.Bytes(), &configuration))
+			provider := configuration.Providers["claude"]
+			assert.Equal(t, filePath, provider.EnvFile)
+			if filter == "" {
+				assert.Nil(t, provider.Env)
+			} else {
+				assert.Equal(t, []string{}, provider.Env)
+			}
+		})
+	}
+}
+
 func TestRootCommandPrintsConfigWithoutUserDefaults(t *testing.T) {
 	directory := t.TempDir()
 	changeWorkingDirectory(t, directory)
@@ -234,7 +264,7 @@ func TestRootCommandConfigVerboseWithoutOverrides(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(directory, ".gondon.yaml"), []byte(validConfig), 0o600))
 			var out bytes.Buffer
 			cmd := newRootCommand(unavailableDockerClientFactory)
-			cmd.SetArgs([]string{configCommand, "--verbose"})
+			cmd.SetArgs([]string{configCommand, verboseLongFlag})
 			cmd.SetOut(&out)
 
 			require.NoError(t, cmd.Execute())

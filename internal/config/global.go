@@ -255,19 +255,7 @@ func (report *mergeReport) equal(global, local *yaml.Node, location string) bool
 		return false
 	}
 	if global.Kind == yaml.ScalarNode {
-		if strings.HasSuffix(location, ".source") || strings.HasSuffix(location, ".dockerfiles") ||
-			location == "network.audit.log_directory" {
-			// Discarded global paths may reference unset variables and still count as overrides.
-			globalPath, globalErr := layerPathValue(global, report.origins)
-			localPath, localErr := layerPathValue(local, report.origins)
-
-			return globalErr == nil && localErr == nil && globalPath == localPath
-		}
-		if strings.HasSuffix(location, ".target") {
-			return path.Clean(global.Value) == path.Clean(local.Value)
-		}
-
-		return global.Value == local.Value
+		return report.equalScalar(global, local, location)
 	}
 	for index := range global.Content {
 		childPath := location
@@ -280,6 +268,24 @@ func (report *mergeReport) equal(global, local *yaml.Node, location string) bool
 	}
 
 	return true
+}
+
+func (report *mergeReport) equalScalar(global, local *yaml.Node, location string) bool {
+	if strings.HasSuffix(location, ".env_file") && (global.Value == "" || local.Value == "") {
+		return global.Value == local.Value
+	}
+	if strings.HasSuffix(location, ".source") || strings.HasSuffix(location, ".dockerfiles") ||
+		strings.HasSuffix(location, ".env_file") || location == "network.audit.log_directory" {
+		globalPath, globalErr := layerPathValue(global, report.origins)
+		localPath, localErr := layerPathValue(local, report.origins)
+
+		return globalErr == nil && localErr == nil && globalPath == localPath
+	}
+	if strings.HasSuffix(location, ".target") {
+		return path.Clean(global.Value) == path.Clean(local.Value)
+	}
+
+	return global.Value == local.Value
 }
 
 func layerPathValue(node *yaml.Node, origins map[*yaml.Node]string) (string, error) {
@@ -331,6 +337,12 @@ func resolveLayerPaths(configuration *Config, node *yaml.Node, origins map[*yaml
 			configField(providerNode, "dockerfiles"), origins); err != nil {
 			return fmt.Errorf("provider %q Dockerfiles: %w", name, err)
 		}
+		directory := origins[configField(providerNode, "env_file")]
+		filePath, err := resolveEnvFilePath(provider.EnvFile, directory)
+		if err != nil {
+			return fmt.Errorf("provider %q env_file: %w", name, err)
+		}
+		provider.EnvFile = filePath
 		configuration.Providers[name] = provider
 	}
 	directory := origins[configField(node, "network", "audit", "log_directory")]

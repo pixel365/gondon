@@ -1,9 +1,11 @@
 package config
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -11,7 +13,8 @@ import (
 )
 
 const (
-	globalEnvironmentConfig = "providers:\n  claude:\n    env: [GLOBAL_KEY]\n"
+	globalEnvironmentKey    = "GLOBAL_KEY"
+	globalEnvironmentConfig = "providers:\n  claude:\n    env: [" + globalEnvironmentKey + "]\n"
 	localEnvironmentKey     = "LOCAL_KEY"
 )
 
@@ -32,6 +35,91 @@ func TestLoadWithGlobalOptional(t *testing.T) {
 				expected.Mounts = []Mount{}
 			}
 			assert.Equal(t, expected, configuration)
+		})
+	}
+}
+
+func TestLoadWithGlobalResolvesEnvFiles(t *testing.T) {
+	testCases := []struct {
+		name      string
+		local     string
+		fileName  string
+		fromLocal bool
+	}{
+		{name: "inherited", fileName: environmentFileName},
+		{
+			name: "local path", local: fmt.Sprintf(providerEnvFileYAML, "project.env"),
+			fileName: "project.env", fromLocal: true,
+		},
+		{name: "empty clears file", local: fmt.Sprintf(providerEnvFileYAML, "")},
+		{name: "null clears file", local: "providers:\n  claude:\n    env_file: null\n"},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			globalPath, localPath := configLayerPaths(t)
+			writeConfigLayer(t, globalPath, fmt.Sprintf(providerEnvFileYAML, environmentFileName))
+			writeConfigLayer(t, localPath, validConfigYAML+testCase.local)
+
+			configuration, err := LoadWithGlobal(localPath)
+
+			require.NoError(t, err)
+			want := ""
+			if testCase.fileName != "" {
+				directory := filepath.Dir(globalPath)
+				if testCase.fromLocal {
+					directory = filepath.Dir(localPath)
+				}
+				want = filepath.Join(directory, testCase.fileName)
+			}
+			assert.Equal(t, want, configuration.Providers[testProviderName].EnvFile)
+		})
+	}
+}
+
+func TestLoadWithGlobalPreservesEnvironmentFilterModes(t *testing.T) {
+	testCases := []struct {
+		name  string
+		local string
+		want  []string
+	}{
+		{name: "inherited filter", want: []string{globalEnvironmentKey}},
+		{name: "empty filter", local: "providers:\n  claude:\n    env: []\n", want: []string{}},
+		{name: "null removes filter", local: "providers:\n  claude:\n    env: null\n"},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			globalPath, localPath := configLayerPaths(t)
+			global := fmt.Sprintf(providerEnvFileYAML, environmentFileName) + "    env: [GLOBAL_KEY]\n"
+			writeConfigLayer(t, globalPath, global)
+			writeConfigLayer(t, localPath, validConfigYAML+testCase.local)
+
+			configuration, err := LoadWithGlobal(localPath)
+
+			require.NoError(t, err)
+			provider := configuration.Providers[testProviderName]
+			assert.Equal(t, filepath.Join(filepath.Dir(globalPath), environmentFileName), provider.EnvFile)
+			assert.Equal(t, testCase.want, provider.Env)
+		})
+	}
+}
+
+func TestLoadWithGlobalReportComparesEnvFilePaths(t *testing.T) {
+	for _, source := range []string{environmentFileName, "${" + envFileDirectoryKey + "}/" + environmentFileName, ""} {
+		t.Run(source, func(t *testing.T) {
+			globalPath, localPath := configLayerPaths(t)
+			t.Setenv(envFileDirectoryKey, filepath.Dir(globalPath))
+			writeConfigLayer(t, globalPath, fmt.Sprintf(providerEnvFileYAML, environmentFileName))
+			writeConfigLayer(t, localPath, validConfigYAML+fmt.Sprintf(providerEnvFileYAML, source))
+
+			_, overrides, err := LoadWithGlobalReport(localPath)
+
+			require.NoError(t, err)
+			if strings.HasPrefix(source, "${") {
+				assert.Empty(t, overrides)
+			} else {
+				require.Len(t, overrides, 1)
+				assert.Equal(t, "providers.claude.env_file", overrides[0].Path)
+			}
 		})
 	}
 }
@@ -166,7 +254,7 @@ func TestLoadWithGlobalReportPreservesPreviousValues(t *testing.T) {
 	var globalNames, localNames []string
 	require.NoError(t, overrides[0].Global.Decode(&globalNames))
 	require.NoError(t, overrides[0].Local.Decode(&localNames))
-	assert.Equal(t, []string{"GLOBAL_KEY"}, globalNames)
+	assert.Equal(t, []string{globalEnvironmentKey}, globalNames)
 	assert.Equal(t, []string{localEnvironmentKey}, localNames)
 }
 
@@ -402,7 +490,7 @@ providers:
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{localEnvironmentKey}, configuration.Providers[testProviderName].Env)
-	assert.Equal(t, []string{"GLOBAL_KEY"}, configuration.Providers[otherProviderName].Env)
+	assert.Equal(t, []string{globalEnvironmentKey}, configuration.Providers[otherProviderName].Env)
 	assert.Equal(t, []string{"OPENCODE_KEY"}, configuration.Providers["opencode"].Env)
 	assert.Empty(t, configuration.Providers["opencode"].Dockerfiles)
 }

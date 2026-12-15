@@ -123,6 +123,13 @@ This changes which host environment variable names are forwarded to Claude.
 Variable values are read when the provider starts; they are not stored in these
 lists.
 
+With `env_file`, the resulting `env` list acts as a filter. An inherited filter
+still applies when a project changes only `env_file`. Set `env: []` to forward
+no user variables, or `env: null` to remove the filter and import all names from
+the file. The scalar `env_file` path is replaced as a whole; `env_file: null` or
+`env_file: ""` clears it. See [environment variables](./environment-variables.md)
+for source precedence and examples.
+
 ## Combine mounts by target
 
 Mounts are the exception to regular list replacement. Within the same section,
@@ -239,8 +246,9 @@ fields, because mappings merge recursively.
 
 ## Resolve paths from their original files
 
-Relative mount sources, Dockerfile fragment paths, and audit log directories
-are resolved from the directory of the file that supplied each value.
+Relative mount sources, Dockerfile fragment paths, `env_file` paths, and audit
+log directories are resolved from the directory of the file that supplied each
+value.
 
 For example, consider this layout:
 
@@ -262,6 +270,8 @@ Paths support `${NAME}` expansion using nonempty host environment variables.
 Mount sources and Dockerfile fragments are checked for existence only after
 merging. An overridden global mount source or Dockerfile fragment can be missing
 without blocking the project configuration.
+Environment files are opened only when their provider starts. An overridden
+global `env_file` is not read.
 
 ## Inspect overrides
 

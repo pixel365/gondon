@@ -20,6 +20,8 @@ import (
 const (
 	providerEnvironmentName = "GONDON_TEST_PROVIDER_VALUE"
 	emptyEnvironment        = "GONDON_TEST_EMPTY_VALUE"
+	providerEnvFileName     = ".env"
+	envFileHostOverride     = "host-overrides-file"
 	auditLogDirectory       = "network-audit"
 	exampleImageDigest      = "sha256:abc"
 	exampleImageName        = "example/image"
@@ -217,6 +219,71 @@ func TestProviderCommandPassesConfiguredEnvironment(t *testing.T) {
 		providerEnvironmentName + "=updated-token",
 		emptyEnvironment + "=",
 	}, dockerClient.request.Env)
+}
+
+func TestProviderCommandReadsEnvFileOnEveryLaunch(t *testing.T) {
+	directory := t.TempDir()
+	changeWorkingDirectory(t, directory)
+	for _, name := range []string{providerEnvironmentName, emptyEnvironment} {
+		t.Setenv(name, "")
+		require.NoError(t, os.Unsetenv(name))
+	}
+	t.Setenv(providerEnvironmentName, envFileHostOverride)
+	contents := validConfig + "providers:\n  claude:\n    env_file: " + providerEnvFileName +
+		"\n  codex:\n    env_file: ./unused.env\n"
+	require.NoError(t, os.WriteFile(filepath.Join(directory, ".gondon.yaml"), []byte(contents), 0o600))
+	filePath := filepath.Join(directory, providerEnvFileName)
+	require.NoError(t, os.WriteFile(filePath, []byte(providerEnvironmentName+"=file-value\n"+
+		emptyEnvironment+"=\n"), 0o600))
+	dockerClient := &recordingDockerClient{hasImage: true}
+	cmd := NewProviderCommand(func() (DockerClient, error) {
+		return dockerClient, nil
+	}, testProvider{})
+
+	require.NoError(t, cmd.ExecuteContext(t.Context()))
+	assert.Equal(t, []string{emptyEnvironment + "=", providerEnvironmentName + "=" + envFileHostOverride},
+		dockerClient.request.Env)
+	require.NoError(t, os.WriteFile(filePath, []byte(providerEnvironmentName+"=changed-file-value\n"+
+		emptyEnvironment+"=from-file\n"), 0o600))
+
+	require.NoError(t, cmd.ExecuteContext(t.Context()))
+	assert.Equal(t, []string{emptyEnvironment + "=from-file", providerEnvironmentName + "=" + envFileHostOverride},
+		dockerClient.request.Env)
+	assert.Empty(t, dockerClient.buildRequest)
+}
+
+func TestProviderCommandRejectsEnvFileBeforeDocker(t *testing.T) {
+	for _, testCase := range []struct {
+		name     string
+		contents string
+	}{
+		{name: "missing"},
+		{name: "invalid", contents: "INVALID-NAME=do-not-print-token"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			directory := t.TempDir()
+			changeWorkingDirectory(t, directory)
+			contents := validConfig + "providers:\n  claude:\n    env_file: " + providerEnvFileName + "\n    env: []\n"
+			require.NoError(t, os.WriteFile(filepath.Join(directory, ".gondon.yaml"), []byte(contents), 0o600))
+			if testCase.contents != "" {
+				require.NoError(t, os.WriteFile(
+					filepath.Join(directory, providerEnvFileName), []byte(testCase.contents), 0o600,
+				))
+			}
+			createdClient := false
+			cmd := NewProviderCommand(func() (DockerClient, error) {
+				createdClient = true
+				return &recordingDockerClient{}, nil
+			}, testProvider{})
+			cmd.SetErr(io.Discard)
+
+			err := cmd.ExecuteContext(t.Context())
+
+			require.ErrorContains(t, err, "env file")
+			assert.NotContains(t, err.Error(), "do-not-print-token")
+			assert.False(t, createdClient)
+		})
+	}
 }
 
 func TestProviderCommandRejectsUnsetEnvironmentBeforeDocker(t *testing.T) {
