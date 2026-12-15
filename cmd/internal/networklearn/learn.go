@@ -91,6 +91,7 @@ func learnProvider(
 		args[1:],
 		newDockerClient,
 		selectedProvider,
+		providers,
 		func(configuration config.Config, _ string) (*docker.NetworkProxy, error) {
 			redaction := auditRedaction(configuration)
 			var err error

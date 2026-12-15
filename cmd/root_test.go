@@ -289,6 +289,12 @@ func TestRootCommandDoesNotPrintInvalidConfig(t *testing.T) {
 				"    target: /gondon/missing\n",
 			want: "resolve config mounts",
 		},
+		{
+			name:     "unknown provider",
+			contents: validConfig + "providers:\n  cluade:\n    env: [API_KEY]\n",
+			want: `config provider "cluade" is not supported; ` +
+				"supported providers: claude, codex, opencode",
+		},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -357,6 +363,25 @@ func TestRootCommandRunsProviderAtTopLevel(t *testing.T) {
 	cmd.SetArgs([]string{claude.New().Name()})
 
 	require.NoError(t, cmd.Execute())
+}
+
+func TestRootCommandRejectsUnknownProviderNameBeforeDocker(t *testing.T) {
+	directory := t.TempDir()
+	changeWorkingDirectory(t, directory)
+	require.NoError(
+		t,
+		os.WriteFile(filepath.Join(directory, ".gondon.yaml"),
+			[]byte(validConfig+"providers:\n  cluade:\n    env: []\n"), 0o600),
+	)
+
+	cmd := newRootCommand(unavailableDockerClientFactory)
+	cmd.SetArgs([]string{claude.New().Name()})
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SilenceUsage = true
+
+	require.EqualError(t, cmd.Execute(), `config provider "cluade" is not supported; `+
+		"supported providers: claude, codex, opencode")
 }
 
 func TestRootCommandShowsProviderHelp(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -15,7 +16,11 @@ import (
 	"github.com/pixel365/gondon/internal/provider"
 )
 
-const validConfig = "version: 1\nimage:\n  name: example/image\n  tag: 1.0\n  digest: sha256:abc\n"
+const (
+	validConfig        = "version: 1\nimage:\n  name: example/image\n  tag: 1.0\n  digest: sha256:abc\n"
+	claudeProviderName = "claude"
+	codexProviderName  = "codex"
+)
 
 func TestCheckCommandPrintsStandardOutputWithoutVerboseStatus(t *testing.T) {
 	directory := t.TempDir()
@@ -46,8 +51,8 @@ func TestCheckCommandPrintsAllProviderStatusesInVerboseMode(t *testing.T) {
 
 	image := config.Image{Name: "example/image", Tag: "1.0", Digest: "sha256:abc"}
 	providers := provider.NewRegistry()
-	claudeProvider := testProvider{name: "claude"}
-	codexProvider := testProvider{name: "codex"}
+	claudeProvider := testProvider{name: claudeProviderName}
+	codexProvider := testProvider{name: codexProviderName}
 	require.NoError(t, providers.Register(codexProvider))
 	require.NoError(t, providers.Register(claudeProvider))
 	claudeImage := preparedImageReference(claudeProvider.Name(), image)
@@ -79,7 +84,7 @@ func TestCheckCommandReturnsImageCheckError(t *testing.T) {
 	)
 
 	providers := provider.NewRegistry()
-	require.NoError(t, providers.Register(testProvider{name: "claude"}))
+	require.NoError(t, providers.Register(testProvider{name: claudeProviderName}))
 	dockerClient := &recordingDockerClient{imageErr: errors.New("inspect failed")}
 	cmd := NewCheckCommand(newDockerClient(dockerClient), providers)
 	cmd.SetArgs([]string{"--verbose"})
@@ -89,6 +94,31 @@ func TestCheckCommandReturnsImageCheckError(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "check prepared image")
 	assert.True(t, dockerClient.closed)
+}
+
+func TestCheckCommandRejectsUnknownProviderName(t *testing.T) {
+	directory := t.TempDir()
+	changeWorkingDirectory(t, directory)
+	require.NoError(t, os.WriteFile(
+		filepath.Join(directory, ".gondon.yaml"),
+		[]byte(validConfig+"providers:\n  cluade:\n    env: []\n"),
+		0o600,
+	))
+
+	providers := provider.NewRegistry()
+	require.NoError(t, providers.Register(testProvider{name: claudeProviderName}))
+	dockerClient := &recordingDockerClient{}
+	var out bytes.Buffer
+	cmd := NewCheckCommand(newDockerClient(dockerClient), providers)
+	cmd.SetOut(&out)
+	cmd.SetErr(io.Discard)
+	cmd.SilenceUsage = true
+
+	err := cmd.Execute()
+
+	require.EqualError(t, err, `config provider "cluade" is not supported; supported providers: claude`)
+	assert.Empty(t, out.String())
+	assert.False(t, dockerClient.closed)
 }
 
 type testProvider struct {

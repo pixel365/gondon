@@ -9,9 +9,10 @@ import (
 
 	"github.com/pixel365/gondon/cmd/internal/commandconfig"
 	"github.com/pixel365/gondon/internal/config"
+	"github.com/pixel365/gondon/internal/provider"
 )
 
-func NewConfigCommand() *cobra.Command {
+func NewConfigCommand(providers *provider.Registry) *cobra.Command {
 	var verbose bool
 	cmd := &cobra.Command{
 		Use:   "config",
@@ -25,7 +26,7 @@ func NewConfigCommand() *cobra.Command {
 			"  gondon --config /path/to/.gondon.yaml config",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			loaded, err := commandconfig.LoadWithPath(cmd)
+			loaded, err := commandconfig.LoadWithPath(cmd, providers)
 			if err != nil {
 				return err
 			}

@@ -19,6 +19,7 @@ const (
 	baseImageReference = imageName + ":" + imageTag
 	exampleDockerfile  = "FROM " + baseImageReference + "@" + imageDigest
 	providerName       = "claude"
+	otherProviderName  = "codex"
 )
 
 type testProvider struct {
@@ -72,12 +73,21 @@ func TestRegistryReturnsNotFoundForUnknownProvider(t *testing.T) {
 
 func TestRegistryListsProvidersByName(t *testing.T) {
 	registry := NewRegistry()
-	firstProvider := testProvider{name: "codex"}
+	firstProvider := testProvider{name: otherProviderName}
 	secondProvider := testProvider{name: providerName}
 	require.NoError(t, registry.Register(firstProvider))
 	require.NoError(t, registry.Register(secondProvider))
 
 	assert.Equal(t, []Provider{secondProvider, firstProvider}, registry.All())
+}
+
+func TestRegistryListsProviderNames(t *testing.T) {
+	registry := NewRegistry()
+	require.NoError(t, registry.Register(testProvider{name: otherProviderName}))
+	require.NoError(t, registry.Register(testProvider{name: providerName}))
+
+	assert.Equal(t, []string{providerName, otherProviderName}, registry.Names())
+	assert.Equal(t, []string{}, NewRegistry().Names())
 }
 
 func TestHelpForProviderWithoutDocumentation(t *testing.T) {
@@ -97,7 +107,7 @@ func TestBuildRecipePreparedImageReference(t *testing.T) {
 
 	assert.Equal(t, firstReference, secondReference)
 	assert.Contains(t, firstReference, preparedImageRepository+"-"+providerName+":")
-	assert.NotEqual(t, firstReference, recipe.PreparedImageReference("codex", image))
+	assert.NotEqual(t, firstReference, recipe.PreparedImageReference(otherProviderName, image))
 	assert.NotEqual(
 		t,
 		firstReference,

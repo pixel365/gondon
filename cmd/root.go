@@ -81,7 +81,7 @@ func newRootCommand(newDockerClient dockerClientFunc) *cobra.Command {
 			return nil
 		}
 
-		_, err := commandconfig.Load(cmd)
+		_, err := commandconfig.Load(cmd, providers)
 		if errors.Is(err, config.ErrNotFound) {
 			return nil
 		}
@@ -115,7 +115,7 @@ func newRootCommand(newDockerClient dockerClientFunc) *cobra.Command {
 	versionCommand := version.NewVersionCommand()
 	versionCommand.GroupID = informationGroup
 
-	configCommand := configcommand.NewConfigCommand()
+	configCommand := configcommand.NewConfigCommand(providers)
 	configCommand.GroupID = informationGroup
 
 	cmd.AddCommand(
@@ -130,7 +130,7 @@ func newRootCommand(newDockerClient dockerClientFunc) *cobra.Command {
 	for _, registeredProvider := range providers.All() {
 		providerCommand := run.NewProviderCommand(func() (run.DockerClient, error) {
 			return newDockerClient()
-		}, registeredProvider)
+		}, registeredProvider, providers)
 		providerCommand.GroupID = providersGroup
 		cmd.AddCommand(providerCommand)
 	}

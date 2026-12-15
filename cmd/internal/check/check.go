@@ -38,7 +38,7 @@ func NewCheckCommand(
 			"  gondon --config /path/to/.gondon.yaml check",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			configuration, err := commandconfig.Load(cmd)
+			configuration, err := commandconfig.Load(cmd, providers)
 			if err != nil {
 				return err
 			}

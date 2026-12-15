@@ -34,7 +34,7 @@ func listImages(
 	newDockerClient DockerClientFunc,
 	providers *provider.Registry,
 ) error {
-	loadedConfig, err := commandconfig.LoadWithPath(cmd)
+	loadedConfig, err := commandconfig.LoadWithPath(cmd, providers)
 	if err != nil {
 		return err
 	}

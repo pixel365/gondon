@@ -28,9 +28,11 @@ const (
 	allowedNetworkHost       = "api.example.com"
 	providerNetworkHost      = "registry.example.com"
 	otherProviderName        = "codex"
+	thirdProviderName        = "opencode"
+	testProviderName         = "claude"
+	supportedProviderNames   = testProviderName + ", " + otherProviderName + ", " + thirdProviderName
 	otherProviderMountSource = "codex-instructions"
 	otherProviderMountTarget = AdditionalMountDirectory + "/codex-instructions"
-	testProviderName         = "claude"
 	validConfigYAML          = "version: 1\nimage:\n  name: " + exampleImageName + "\n  tag: latest\n"
 	validConfigWithMountYAML = "version: 1\nimage:\n  name: " + exampleImageName +
 		"\n  tag: latest\nmounts:\n  - source: " + additionalMountSource +
@@ -123,6 +125,67 @@ func TestConfigValidateRejectsDuplicateProviderEnvironmentNames(t *testing.T) {
 	err := configuration.Validate()
 
 	assert.EqualError(t, err, "config provider \"claude\" env: environment variable \"API_KEY\" is duplicated")
+}
+
+func TestConfigValidateProviderNames(t *testing.T) {
+	for _, testCase := range []struct {
+		name      string
+		want      string
+		providers []string
+		supported []string
+	}{
+		{
+			name:      "supported providers",
+			providers: []string{testProviderName, otherProviderName},
+			supported: []string{testProviderName, otherProviderName, thirdProviderName},
+		},
+		{
+			name:      "no configured providers",
+			supported: []string{testProviderName},
+		},
+		{
+			name:      "single unknown provider",
+			providers: []string{testProviderName, "cluade"},
+			supported: []string{thirdProviderName, testProviderName, otherProviderName},
+			want: `config provider "cluade" is not supported; supported providers: ` +
+				supportedProviderNames,
+		},
+		{
+			name:      "several unknown providers",
+			providers: []string{"opencodee", "cluade"},
+			supported: []string{testProviderName, otherProviderName, thirdProviderName},
+			want: `config providers "cluade", "opencodee" are not supported; supported providers: ` +
+				supportedProviderNames,
+		},
+		{
+			name:      "cleared supported provider",
+			providers: []string{otherProviderName},
+			supported: []string{testProviderName, otherProviderName},
+		},
+		{
+			name:      "no registered providers",
+			providers: []string{testProviderName},
+			want: `config provider "claude" is not supported; ` +
+				"no providers are registered",
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			configuration := validConfig
+			configuration.Providers = make(map[string]ProviderConfig, len(testCase.providers))
+			for _, name := range testCase.providers {
+				configuration.Providers[name] = ProviderConfig{}
+			}
+
+			err := configuration.ValidateProviderNames(testCase.supported)
+
+			if testCase.want == "" {
+				assert.NoError(t, err)
+
+				return
+			}
+			assert.EqualError(t, err, testCase.want)
+		})
+	}
 }
 
 func TestCreateWritesProviderEnvironmentNamesOnly(t *testing.T) {

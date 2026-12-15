@@ -89,3 +89,13 @@ func (registry *Registry) All() []Provider {
 
 	return providers
 }
+
+func (registry *Registry) Names() []string {
+	names := make([]string, 0, len(registry.providers))
+	for name := range registry.providers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	return names
+}

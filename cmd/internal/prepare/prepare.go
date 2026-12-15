@@ -56,7 +56,7 @@ func prepareProvider(
 	if err != nil {
 		return err
 	}
-	loadedConfig, err := commandconfig.LoadWithPath(cmd)
+	loadedConfig, err := commandconfig.LoadWithPath(cmd, providers)
 	if err != nil {
 		return err
 	}

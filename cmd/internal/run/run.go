@@ -40,6 +40,7 @@ const (
 func NewProviderCommand(
 	newDockerClient DockerClientFunc,
 	selectedProvider provider.Provider,
+	providers *provider.Registry,
 ) *cobra.Command {
 	help := provider.HelpFor(selectedProvider)
 
@@ -56,6 +57,7 @@ func NewProviderCommand(
 				args,
 				newDockerClient,
 				selectedProvider,
+				providers,
 				networkProxyConfiguration,
 			)
 		},
@@ -67,9 +69,10 @@ func RunProvider(
 	args []string,
 	newDockerClient DockerClientFunc,
 	selectedProvider provider.Provider,
+	providers *provider.Registry,
 	configureNetworkProxy NetworkProxyConfigurationFunc,
 ) error {
-	loadedConfig, err := commandconfig.LoadWithPath(cmd)
+	loadedConfig, err := commandconfig.LoadWithPath(cmd, providers)
 	if err != nil {
 		return err
 	}

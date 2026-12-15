@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/pixel365/gondon/internal/config"
+	"github.com/pixel365/gondon/internal/provider"
 )
 
 const configFlag = "config"
@@ -17,8 +18,8 @@ type LoadedConfig struct {
 	Configuration config.Config
 }
 
-func Load(cmd *cobra.Command) (config.Config, error) {
-	loadedConfig, err := LoadWithPath(cmd)
+func Load(cmd *cobra.Command, providers *provider.Registry) (config.Config, error) {
+	loadedConfig, err := LoadWithPath(cmd, providers)
 	if err != nil {
 		return config.Config{}, err
 	}
@@ -26,7 +27,19 @@ func Load(cmd *cobra.Command) (config.Config, error) {
 	return loadedConfig.Configuration, nil
 }
 
-func LoadWithPath(cmd *cobra.Command) (LoadedConfig, error) {
+func LoadWithPath(cmd *cobra.Command, providers *provider.Registry) (LoadedConfig, error) {
+	loadedConfig, err := loadSelectedConfig(cmd)
+	if err != nil {
+		return LoadedConfig{}, err
+	}
+	if err := loadedConfig.Configuration.ValidateProviderNames(providers.Names()); err != nil {
+		return LoadedConfig{}, err
+	}
+
+	return loadedConfig, nil
+}
+
+func loadSelectedConfig(cmd *cobra.Command) (LoadedConfig, error) {
 	if !cmd.Root().PersistentFlags().Changed(configFlag) {
 		configuration, filePath, overrides, err := config.LoadDefaultWithGlobalReport(".")
 		if err != nil {

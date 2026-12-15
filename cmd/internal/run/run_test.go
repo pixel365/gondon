@@ -49,7 +49,7 @@ func TestProviderCommandRunsConfiguredImage(t *testing.T) {
 	dockerClient := &recordingDockerClient{hasImage: true}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t))
 	cmd.SetArgs([]string{"--dangerously-skip-permissions"})
 
 	require.NoError(t, cmd.ExecuteContext(t.Context()))
@@ -101,7 +101,7 @@ func TestProviderCommandPreparesMissingImage(t *testing.T) {
 	dockerClient := &recordingDockerClient{}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t))
 	cmd.SetOut(io.Discard)
 
 	require.NoError(t, cmd.ExecuteContext(t.Context()))
@@ -141,7 +141,7 @@ func TestProviderCommandReturnsBuildError(t *testing.T) {
 	dockerClient := &recordingDockerClient{buildErr: buildErr}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t))
 
 	err := cmd.ExecuteContext(t.Context())
 
@@ -172,7 +172,7 @@ func TestProviderCommandPassesConfiguredMounts(t *testing.T) {
 	dockerClient := &recordingDockerClient{hasImage: true}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t))
 
 	require.NoError(t, cmd.ExecuteContext(t.Context()))
 	assert.Equal(t, []docker.Mount{
@@ -204,7 +204,7 @@ func TestProviderCommandPassesConfiguredEnvironment(t *testing.T) {
 	dockerClient := &recordingDockerClient{hasImage: true}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t, "codex"))
 
 	require.NoError(t, cmd.ExecuteContext(t.Context()))
 	assert.Equal(t, []string{
@@ -238,7 +238,7 @@ func TestProviderCommandReadsEnvFileOnEveryLaunch(t *testing.T) {
 	dockerClient := &recordingDockerClient{hasImage: true}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t, "codex"))
 
 	require.NoError(t, cmd.ExecuteContext(t.Context()))
 	assert.Equal(t, []string{emptyEnvironment + "=", providerEnvironmentName + "=" + envFileHostOverride},
@@ -274,7 +274,7 @@ func TestProviderCommandRejectsEnvFileBeforeDocker(t *testing.T) {
 			cmd := NewProviderCommand(func() (DockerClient, error) {
 				createdClient = true
 				return &recordingDockerClient{}, nil
-			}, testProvider{})
+			}, testProvider{}, newTestRegistry(t))
 			cmd.SetErr(io.Discard)
 
 			err := cmd.ExecuteContext(t.Context())
@@ -299,13 +299,32 @@ func TestProviderCommandRejectsUnsetEnvironmentBeforeDocker(t *testing.T) {
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		createdClient = true
 		return &recordingDockerClient{}, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t))
 	cmd.SetErr(io.Discard)
 
 	err := cmd.ExecuteContext(t.Context())
 
 	require.EqualError(t, err, "get environment for provider \"claude\": environment variable \""+
 		providerEnvironmentName+"\" is not set")
+	assert.False(t, createdClient)
+}
+
+func TestProviderCommandRejectsUnknownProviderNameBeforeDocker(t *testing.T) {
+	directory := t.TempDir()
+	changeWorkingDirectory(t, directory)
+	contents := validConfig + "providers:\n  cluade:\n    env: []\n"
+	require.NoError(t, os.WriteFile(filepath.Join(directory, ".gondon.yaml"), []byte(contents), 0o600))
+
+	createdClient := false
+	cmd := NewProviderCommand(func() (DockerClient, error) {
+		createdClient = true
+		return &recordingDockerClient{}, nil
+	}, testProvider{}, newTestRegistry(t))
+	cmd.SetErr(io.Discard)
+
+	err := cmd.ExecuteContext(t.Context())
+
+	require.EqualError(t, err, `config provider "cluade" is not supported; supported providers: claude`)
 	assert.False(t, createdClient)
 }
 
@@ -324,7 +343,7 @@ func TestProviderCommandConfiguresNetworkProxyForAudit(t *testing.T) {
 	dockerClient := &recordingDockerClient{hasImage: true}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t))
 
 	require.NoError(t, cmd.ExecuteContext(t.Context()))
 	require.NotNil(t, dockerClient.request.NetworkProxy)
@@ -351,7 +370,7 @@ func TestProviderCommandConfiguresNetworkPolicy(t *testing.T) {
 	dockerClient := &recordingDockerClient{hasImage: true}
 	cmd := NewProviderCommand(func() (DockerClient, error) {
 		return dockerClient, nil
-	}, testProvider{})
+	}, testProvider{}, newTestRegistry(t))
 
 	require.NoError(t, cmd.ExecuteContext(t.Context()))
 	require.NotNil(t, dockerClient.request.NetworkProxy)
@@ -416,10 +435,14 @@ func (c *recordingDockerClient) Build(_ context.Context, request docker.BuildReq
 	return c.buildErr
 }
 
-type testProvider struct{}
+type testProvider struct{ name string }
 
-func (testProvider) Name() string {
-	return providerName
+func (selected testProvider) Name() string {
+	if selected.name == "" {
+		return providerName
+	}
+
+	return selected.name
 }
 
 func (testProvider) BuildRecipe(image config.Image) (provider.BuildRecipe, error) {
@@ -428,6 +451,18 @@ func (testProvider) BuildRecipe(image config.Image) (provider.BuildRecipe, error
 
 func (testProvider) Command(args []string, _ []config.Mount) ([]string, error) {
 	return append([]string{providerName}, args...), nil
+}
+
+func newTestRegistry(t *testing.T, extraNames ...string) *provider.Registry {
+	t.Helper()
+
+	providers := provider.NewRegistry()
+	require.NoError(t, providers.Register(testProvider{}))
+	for _, name := range extraNames {
+		require.NoError(t, providers.Register(testProvider{name: name}))
+	}
+
+	return providers
 }
 
 func (c *recordingDockerClient) Run(_ context.Context, request docker.RunRequest) error {

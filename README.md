@@ -128,8 +128,9 @@ gondon --config /path/to/project/.gondon.yaml config
 The command writes YAML to standard output without connecting to Docker.
 Paths are expanded to absolute paths relative to their original configuration
 files. Provider `env` lists contain variable names; their values are not printed.
-The selected configuration must be valid, and referenced mount sources and
-Dockerfile fragments must exist, just as when starting a provider.
+The selected configuration must be valid, referenced mount sources and Dockerfile
+fragments must exist, and every `providers` section must use a supported provider
+name, just as when starting a provider.
 
 Use `--verbose` (`-v`) to prepend YAML comments showing which global settings
 were overridden locally, including their original global and local values.

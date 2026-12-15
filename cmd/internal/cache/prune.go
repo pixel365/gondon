@@ -44,7 +44,7 @@ func pruneImages(
 	providers *provider.Registry,
 	apply bool,
 ) error {
-	loadedConfig, err := commandconfig.LoadWithPath(cmd)
+	loadedConfig, err := commandconfig.LoadWithPath(cmd, providers)
 	if err != nil {
 		return err
 	}

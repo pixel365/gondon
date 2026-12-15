@@ -57,7 +57,8 @@ digest, GONDON references the image by name and tag.
 | `network.audit` | Configure HTTP(S) audit logs, redaction, and retention. |
 
 Provider names are `claude`, `codex`, and `opencode`. Each provider uses the
-shared project settings together with its own settings under `providers`.
+shared project settings together with its own settings under `providers`. Any
+other name is rejected, and the error lists the supported providers.
 
 The current project directory is mounted automatically as the agent workspace.
 See [mounts](./mounts.md) to connect additional host files and directories under

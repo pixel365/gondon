@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -179,6 +180,28 @@ func (c Config) validateProviders() error {
 	return nil
 }
 
+func (c Config) ValidateProviderNames(supported []string) error {
+	unknown := make([]string, 0, len(c.Providers))
+	for _, name := range c.providerNames() {
+		if !slices.Contains(supported, name) {
+			unknown = append(unknown, name)
+		}
+	}
+	if len(unknown) == 0 {
+		return nil
+	}
+
+	available := "no providers are registered"
+	if len(supported) > 0 {
+		available = "supported providers: " + strings.Join(sortedNames(supported), ", ")
+	}
+	if len(unknown) == 1 {
+		return fmt.Errorf("config provider %q is not supported; %s", unknown[0], available)
+	}
+
+	return fmt.Errorf("config providers %s are not supported; %s", quotedNames(unknown), available)
+}
+
 func (c Config) validateProviderNetworkPolicy(name string) error {
 	providerNetwork := c.Providers[name].Network
 	if c.Network.Policy == nil && !providerNetwork.IsEmpty() {
@@ -340,6 +363,23 @@ func (c Config) providerNames() []string {
 	sort.Strings(names)
 
 	return names
+}
+
+func sortedNames(names []string) []string {
+	sorted := make([]string, len(names))
+	copy(sorted, names)
+	sort.Strings(sorted)
+
+	return sorted
+}
+
+func quotedNames(names []string) string {
+	quoted := make([]string, 0, len(names))
+	for _, name := range names {
+		quoted = append(quoted, fmt.Sprintf("%q", name))
+	}
+
+	return strings.Join(quoted, ", ")
 }
 
 func isAdditionalMountTarget(target string) bool {
