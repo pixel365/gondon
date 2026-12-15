@@ -5,6 +5,8 @@ FROM ${BASE_IMAGE}
 ARG BASE_IMAGE
 ARG TARGETARCH
 
+# renovate: datasource=github-releases depName=cli/cli
+ARG GH_VERSION=2.107.0
 # renovate: datasource=github-releases depName=rtk-ai/rtk
 ARG RTK_VERSION=1.3.0
 # renovate: datasource=github-releases depName=astral-sh/uv
@@ -122,6 +124,27 @@ RUN set -eu; \
     test "${rtk_actual}" = "${rtk_expected}"; \
     tar -xzf "${rtk_archive}" -C /usr/local/bin rtk; \
     rm "${rtk_archive}" rtk-checksums.txt
+
+RUN set -eu; \
+    case "$(uname -m)" in \
+        x86_64) gh_architecture="amd64" ;; \
+        aarch64) gh_architecture="arm64" ;; \
+        *) echo "unsupported architecture for gh: $(uname -m)" >&2; exit 1 ;; \
+    esac; \
+    gh_directory="gh_${GH_VERSION}_linux_${gh_architecture}"; \
+    gh_archive="${gh_directory}.tar.gz"; \
+    gh_release="https://github.com/cli/cli/releases/download/v${GH_VERSION}"; \
+    curl -fsSL "${gh_release}/${gh_archive}" -o "/tmp/${gh_archive}"; \
+    curl -fsSL "${gh_release}/gh_${GH_VERSION}_checksums.txt" -o /tmp/gh-checksums.txt; \
+    cd /tmp; \
+    gh_expected="$(grep "[[:space:]]${gh_archive}$" gh-checksums.txt | awk '{print $1}')"; \
+    gh_actual="$(sha256sum "${gh_archive}" | awk '{print $1}')"; \
+    test -n "${gh_expected}"; \
+    test "${gh_actual}" = "${gh_expected}"; \
+    tar -xzf "${gh_archive}"; \
+    test -f "${gh_directory}/bin/gh"; \
+    install -m 0755 "${gh_directory}/bin/gh" /usr/local/bin/gh; \
+    rm -rf "${gh_archive}" gh-checksums.txt "${gh_directory}"
 
 ENV RTK_TELEMETRY_DISABLED=1 \
     SHELL=/bin/bash

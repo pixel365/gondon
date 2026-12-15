@@ -94,8 +94,8 @@ to remove them. Unattributed images are never removed automatically.
 
 Prepared provider images include a portable command-line toolbox in addition to
 the selected base image: `rg` and `fd` for search; `jq` and `yq` for structured
-data; Python 3 with `uv`; `git`, `make`, Node.js, npm, and
-[RTK](https://github.com/rtk-ai/rtk);
+data; Python 3 with `uv`; `git` and `gh` for Git and GitHub; `make`, Node.js,
+npm, and [RTK](https://github.com/rtk-ai/rtk);
 and `shellcheck`, `ip`, `ss`, `lsof`, `nc`, `rsync`, `zip`, `unzip`, and `tar`.
 Use Dockerfile fragments when a project needs additional language runtimes,
 SDKs, databases, or other specialized tools.
