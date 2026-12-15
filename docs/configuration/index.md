@@ -60,8 +60,8 @@ Provider names are `claude`, `codex`, and `opencode`. Each provider uses the
 shared project settings together with its own settings under `providers`.
 
 The current project directory is mounted automatically as the agent workspace.
-Use `mounts` for additional paths; their container targets must be beneath
-`/gondon`.
+See [mounts](./mounts.md) to connect additional host files and directories under
+`/gondon`, including shared skills and provider instructions.
 
 ## Optional user defaults
 
