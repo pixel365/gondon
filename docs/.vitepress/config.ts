@@ -24,7 +24,8 @@ export default defineConfig({
         items: [
           { text: 'Overview', link: '/configuration/' },
           { text: 'Global configuration and inheritance', link: '/configuration/inheritance' },
-          { text: 'Mounts', link: '/configuration/mounts' }
+          { text: 'Mounts', link: '/configuration/mounts' },
+          { text: 'Environment variables', link: '/configuration/environment-variables' }
         ]
       }
     ],
