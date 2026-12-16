@@ -90,6 +90,11 @@ Use `gondon cache prune` to review historical images that are no longer current
 for any known project. It only reports candidates by default; pass `--apply`
 to remove them. Unattributed images are never removed automatically.
 
+For a ready-to-run project, see the [task-api example](examples/task-api/README.md).
+It demonstrates Dockerfile fragments, shared and provider-specific mounts,
+environment variables, and a separate configuration for network policy and audit.
+Its README includes setup and launch instructions.
+
 ### Built-in tools
 
 Prepared provider images include a portable command-line toolbox in addition to

@@ -109,5 +109,10 @@ image automatically on the next launch.
 
 ## Next steps
 
+Try the [task-api example](https://github.com/pixel365/gondon/tree/main/examples/task-api)
+to explore a complete project with Dockerfile fragments, mounts, environment
+variables, and an optional network policy and audit configuration. Its README
+includes commands for running the example and suggested tasks for an agent.
+
 Read the [configuration overview](./configuration/index.md) to customize your
 project environment and inspect the settings GONDON applies.

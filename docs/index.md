@@ -14,6 +14,11 @@ additional tooling, mounts, and network settings.
 2. Follow the [quick start](./quick-start.md) to configure your project and run
    your first agent session.
 
+For a ready-to-run project, try the
+[task-api example](https://github.com/pixel365/gondon/tree/main/examples/task-api).
+It includes Dockerfile fragments, shared and provider-specific mounts,
+environment variables, and a separate configuration for network policy and audit.
+
 ## Learn more
 
 Read the [configuration overview](./configuration/index.md) to learn how to
