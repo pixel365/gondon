@@ -53,8 +53,8 @@ digest, GONDON references the image by name and tag.
 | `prepare.dockerfiles` | Add [Dockerfile fragments](../images/dockerfile-fragments.md) for every provider. |
 | `mounts` | Mount additional host files or directories for every provider. |
 | `providers.<name>` | Configure a provider's mounts, [environment file and variable filter](./environment-variables.md), Dockerfile fragments, and network additions. |
-| `network.policy` | Define the default HTTP(S) egress action and hostname allow/deny rules. |
-| `network.audit` | Configure HTTP(S) audit logs, redaction, and retention. |
+| `network.policy` | Define the [default HTTP(S) egress action and hostname allow/deny rules](../networking/policy.md). |
+| `network.audit` | Configure [HTTP(S) audit logs, redaction, and retention](../networking/audit.md). |
 
 Provider names are `claude`, `codex`, and `opencode`. Each provider uses the
 shared project settings together with its own settings under `providers`. Any

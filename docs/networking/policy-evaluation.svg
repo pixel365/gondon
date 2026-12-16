@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 670" role="img" aria-labelledby="title description">
+  <title id="title">Network policy evaluation</title>
+  <desc id="description">For traffic handled by the proxy with a policy enabled, reject ports other than 80 and 443, reject literal IP destinations, then check the combined top-level and provider deny rules. If no denial matches, check allow rules. If neither list matches, use the top-level default action.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect width="800" height="670" rx="16" fill="#f8fafc"/>
+
+  <g fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M 400 84 V 130"/>
+    <path d="M 400 196 V 240"/>
+    <path d="M 400 306 V 350"/>
+    <path d="M 400 416 V 460"/>
+    <path d="M 400 526 V 570"/>
+    <path d="M 560 163 H 620 V 383 H 660"/>
+    <path d="M 560 273 H 620" marker-end="none"/>
+    <path d="M 560 383 H 660"/>
+    <path d="M 240 493 H 150"/>
+  </g>
+
+  <g stroke="#64748b" stroke-width="1.5">
+    <rect x="220" y="24" width="360" height="60" rx="30" fill="#fff"/>
+    <rect x="240" y="130" width="320" height="66" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="240" y="240" width="320" height="66" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="240" y="350" width="320" height="66" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="240" y="460" width="320" height="66" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+    <rect x="230" y="570" width="340" height="66" rx="30" fill="#fff"/>
+    <rect x="660" y="350" width="120" height="66" rx="30" fill="#fee2e2" stroke="#b91c1c"/>
+    <rect x="20" y="460" width="130" height="66" rx="30" fill="#dcfce7" stroke="#15803d"/>
+  </g>
+
+  <g fill="#0f172a" font-family="system-ui, sans-serif" font-size="17" text-anchor="middle">
+    <text x="400" y="61">Proxied destination · policy enabled</text>
+    <text x="400" y="170">Port is 80 or 443?</text>
+    <text x="400" y="280">Destination is a literal IP?</text>
+    <text x="400" y="390">Any deny rule matches?</text>
+    <text x="400" y="500">Any allow rule matches?</text>
+    <text x="400" y="610">Use policy.default: allow or deny</text>
+    <text x="720" y="390">Deny</text>
+    <text x="85" y="500">Allow</text>
+  </g>
+
+  <g fill="#334155" font-family="system-ui, sans-serif" font-size="14">
+    <text x="412" y="222">Yes</text>
+    <text x="412" y="332">No</text>
+    <text x="412" y="442">No</text>
+    <text x="412" y="552">No</text>
+    <text x="578" y="152">No</text>
+    <text x="578" y="262">Yes</text>
+    <text x="578" y="372">Yes</text>
+    <text x="178" y="482">Yes</text>
+  </g>
+</svg>

@@ -27,6 +27,11 @@ select a configuration file, inspect effective settings, and validate changes.
 Read the [images and tooling overview](./images/index.md) to choose a base image,
 see the built-in tools, and prepare an environment before starting an agent.
 
+Use [network policy](./networking/policy.md) to control proxied destinations,
+[network audit](./networking/audit.md) to inspect traffic, and
+[destination discovery](./networking/discover-destinations.md) to build an
+allowlist from an observed session.
+
 The documentation site is under development. For detailed configuration examples,
 the command reference, and the security model, see the
 [project README](https://github.com/pixel365/gondon#readme).
