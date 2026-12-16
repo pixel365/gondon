@@ -50,7 +50,7 @@ digest, GONDON references the image by name and tag.
 | --- | --- |
 | `version` | Select the configuration format version. |
 | `image` | Set the [base image](../images/index.md#choose-a-base-image) name, tag, and optional digest. |
-| `prepare.dockerfiles` | Add Dockerfile fragments for every provider. |
+| `prepare.dockerfiles` | Add [Dockerfile fragments](../images/dockerfile-fragments.md) for every provider. |
 | `mounts` | Mount additional host files or directories for every provider. |
 | `providers.<name>` | Configure a provider's mounts, [environment file and variable filter](./environment-variables.md), Dockerfile fragments, and network additions. |
 | `network.policy` | Define the default HTTP(S) egress action and hostname allow/deny rules. |

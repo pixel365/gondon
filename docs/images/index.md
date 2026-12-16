@@ -58,9 +58,9 @@ GONDON pins the provider CLI versions and selected standalone tools, including
 `gh`, `uv`, `yq`, and RTK, in its build definitions. A GONDON update that changes
 those definitions produces a new prepared image on the next launch or prepare.
 
-Use Dockerfile fragments when your project needs additional tooling. Shared
-fragments are configured under `prepare.dockerfiles`; provider-specific
-fragments go under `providers.<name>.dockerfiles`.
+Use [Dockerfile fragments](./dockerfile-fragments.md) when your project needs
+additional tooling. Shared fragments are configured under `prepare.dockerfiles`;
+provider-specific fragments go under `providers.<name>.dockerfiles`.
 
 ## First launch
 

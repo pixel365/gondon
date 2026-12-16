@@ -30,7 +30,10 @@ export default defineConfig({
       },
       {
         text: 'Images and tooling',
-        items: [{ text: 'Overview', link: '/images/' }]
+        items: [
+          { text: 'Overview', link: '/images/' },
+          { text: 'Dockerfile fragments', link: '/images/dockerfile-fragments' }
+        ]
       }
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/pixel365/gondon' }],
