@@ -117,6 +117,9 @@ func readConfigLayer(filePath string, origins map[*yaml.Node]string) (*yaml.Node
 	} else if err := yaml.Unmarshal(contents, &node); err != nil {
 		return nil, fmt.Errorf("parse config file %q: %w", filePath, err)
 	}
+	if err := validateConfigFields(&node); err != nil {
+		return nil, fmt.Errorf("parse config file %q: %w", filePath, err)
+	}
 	expanded, err := expandConfigNode(&node)
 	if err != nil {
 		return nil, fmt.Errorf("expand config file %q: %w", filePath, err)

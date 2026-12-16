@@ -77,6 +77,12 @@ When that file exists, GONDON loads it first and applies the project
 configuration afterwards. When it is absent, only the project configuration is
 used. An existing user file must be readable and contain valid YAML.
 
+Unknown YAML fields are rejected in both files before inheritance is applied,
+including fields in sections that the project later overrides. Errors identify
+the source file, field path, line, and column. YAML anchors and merge keys are
+supported, but helper sections with unknown names are not; attach anchors to
+existing configuration fields instead.
+
 A project file is always required. Selecting a project file with `--config`
 still applies the optional user defaults. Merge behavior depends on the setting;
 see [global configuration and inheritance](./inheritance.md) for merge rules and

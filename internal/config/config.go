@@ -23,6 +23,7 @@ const (
 	legacyYAMLFileName  = ".agbx.yaml"
 	legacyYMLFileName   = ".agbx.yml"
 	currentVersion      = 1
+	schemaDirective     = "# yaml-language-server: $schema=https://pixel365.github.io/gondon/schemas/gondon.schema.json\n"
 
 	AdditionalMountDirectory = "/gondon"
 )
@@ -417,6 +418,13 @@ func Load(filePath string) (Config, error) {
 	if err := yaml.Unmarshal(contents, &configuration); err != nil {
 		return Config{}, fmt.Errorf("parse config file %q: %w", filePath, err)
 	}
+	var node yaml.Node
+	if err := yaml.Unmarshal(contents, &node); err != nil {
+		return Config{}, fmt.Errorf("parse config file %q: %w", filePath, err)
+	}
+	if err := validateConfigFields(&node); err != nil {
+		return Config{}, fmt.Errorf("parse config file %q: %w", filePath, err)
+	}
 	if err := configuration.Validate(); err != nil {
 		return Config{}, fmt.Errorf("validate config file %q: %w", filePath, err)
 	}
@@ -678,6 +686,7 @@ func Create(directory string, configuration Config) error {
 	if err != nil {
 		return fmt.Errorf("marshal config: %w", err)
 	}
+	contents = append([]byte(schemaDirective), contents...)
 
 	filePath := filepath.Join(directory, defaultYAMLFileName)
 	filePath = filepath.Clean(filePath)

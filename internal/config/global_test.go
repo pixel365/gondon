@@ -187,7 +187,7 @@ func TestLoadWithGlobalReportTracksOverrides(t *testing.T) {
 			name:   "replace image",
 			global: validConfigYAML + "  digest: sha256:abc\n",
 			local:  validConfigYAML,
-			paths:  []string{"image"},
+			paths:  []string{imageConfigField},
 		},
 		{
 			name:   "replace environment list",
@@ -371,7 +371,7 @@ func TestLoadWithGlobalReplacesImageWithoutInheritedDigest(t *testing.T) {
 func TestLoadWithGlobalPreservesScalarText(t *testing.T) {
 	for _, contents := range []string{
 		"version: 1\nimage:\n  name: example/image\n  tag: 1.20\n",
-		"version: 1\ndefaults: &image\n  name: example/image\n  tag: 1.20\nimage: *image\n",
+		"version: 1\nimage:\n  name: &image 1.20\n  tag: *image\n",
 	} {
 		t.Run(contents, func(t *testing.T) {
 			globalPath, localPath := configLayerPaths(t)
@@ -472,13 +472,11 @@ func TestLoadWithGlobalUsesDefaultUserConfigDirectory(t *testing.T) {
 
 func TestLoadWithGlobalSupportsYAMLAliases(t *testing.T) {
 	globalPath, localPath := configLayerPaths(t)
-	writeConfigLayer(t, globalPath, `defaults: &defaults
-  env: [GLOBAL_KEY]
-extra: &extra
+	writeConfigLayer(t, globalPath, `prepare: &extra
   dockerfiles: []
 providers:
-  claude:
-    <<: *defaults
+  claude: &defaults
+    env: [GLOBAL_KEY]
   codex: *defaults
   opencode:
     <<: [*defaults, *extra]

@@ -17,6 +17,9 @@ external schema references.
 
 ## Associate one YAML file
 
+`gondon init` includes the schema comment automatically in newly created
+configuration files. For an existing file, add the comment as shown below.
+
 In editors using
 [YAML Language Server](https://github.com/redhat-developer/yaml-language-server#associating-schemas),
 add this comment at the top of `.gondon.yaml`:

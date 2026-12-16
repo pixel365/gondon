@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,6 +14,7 @@ import (
 )
 
 const (
+	imageConfigField         = "image"
 	exampleImageName         = "example/image"
 	additionalMountSource    = "docs"
 	additionalMountTarget    = AdditionalMountDirectory + "/docs"
@@ -732,7 +734,14 @@ func TestCreateWritesValidConfig(t *testing.T) {
 
 	require.NoError(t, Create(directory, validConfig))
 
-	configuration, err := Load(filepath.Join(directory, defaultYAMLFileName))
+	filePath := filepath.Join(directory, defaultYAMLFileName)
+	// #nosec G304 -- The configuration file was created by this test in its temporary directory.
+	contents, err := os.ReadFile(filePath)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(string(contents), schemaDirective))
+	assert.Equal(t, 1, strings.Count(string(contents), schemaDirective))
+
+	configuration, err := Load(filePath)
 	require.NoError(t, err)
 	assert.Equal(t, validConfig, configuration)
 }
