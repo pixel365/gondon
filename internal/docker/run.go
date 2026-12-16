@@ -635,21 +635,44 @@ func (c *Client) runContainer(
 	select {
 	case waitResult := <-wait.Result:
 		if waitResult.Error != nil {
-			return fmt.Errorf("wait for container: %s", waitResult.Error.Message)
+			return errors.Join(
+				containerExitError(waitResult.StatusCode),
+				containerWaitError(waitResult.Error),
+			)
 		}
-		if waitResult.StatusCode != 0 {
-			waitError = fmt.Errorf("container exited with status %d", waitResult.StatusCode)
-		}
+		waitError = containerExitError(waitResult.StatusCode)
 	case err := <-wait.Error:
 		return fmt.Errorf("wait for container: %w", err)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	if err := <-outputDone; err != nil {
-		return fmt.Errorf("read container output: %w", err)
+	select {
+	case err := <-outputDone:
+		if err != nil {
+			// Preserve the provider status if the attached stream fails.
+			return errors.Join(waitError, fmt.Errorf("read container output: %w", err))
+		}
+	case <-ctx.Done():
+		return errors.Join(waitError, ctx.Err())
 	}
 
 	return waitError
+}
+
+func containerExitError(statusCode int64) error {
+	if statusCode == 0 {
+		return nil
+	}
+
+	return &ExitError{Status: int(statusCode)}
+}
+
+func containerWaitError(stateError *container.WaitExitError) error {
+	if stateError == nil {
+		return nil
+	}
+
+	return fmt.Errorf("wait for container: %s", stateError.Message)
 }
 
 func (c *Client) resizeTerminal(

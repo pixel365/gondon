@@ -107,6 +107,20 @@ GONDON reuses the prepared image when its build configuration has not changed.
 Changing the base-image configuration or provider setup creates a new prepared
 image automatically on the next launch.
 
+## Exit codes
+
+A provider run reports the exit code the agent returned inside its container, so
+a script can react to the result of a session:
+
+```sh
+gondon codex exec "Fix the failing test"
+echo "agent exit code: $?"
+```
+
+GONDON reports `1` for its own errors, such as an invalid configuration or a
+failed image build, and `130` when a run is cancelled and no nonzero provider
+exit status was reported.
+
 ## Next steps
 
 Try the [task-api example](https://github.com/pixel365/gondon/tree/main/examples/task-api)

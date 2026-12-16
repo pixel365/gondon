@@ -9,10 +9,33 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/term"
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestContainerExitErrorPropagatesProviderStatus(t *testing.T) {
+	err := containerExitError(137)
+
+	var exitError *ExitError
+	require.ErrorAs(t, err, &exitError)
+	assert.Equal(t, 137, exitError.Status)
+	assert.EqualError(t, err, "container exited with status 137")
+}
+
+func TestContainerExitErrorIgnoresSuccessfulStatus(t *testing.T) {
+	assert.NoError(t, containerExitError(0))
+}
+
+func TestContainerWaitErrorReportsDaemonState(t *testing.T) {
+	require.NoError(t, containerWaitError(nil))
+	assert.EqualError(
+		t,
+		containerWaitError(&container.WaitExitError{Message: runTestWaitMessage}),
+		runTestWaitError,
+	)
+}
 
 func TestForwardTerminalResizeSkipsNonTerminalInput(t *testing.T) {
 	client := &Client{}

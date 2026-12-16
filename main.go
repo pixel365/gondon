@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"log"
 	"os"
 	"os/signal"
 	"syscall"
@@ -17,6 +16,6 @@ func main() {
 	root := cmd.NewRootCommand()
 	if err := root.ExecuteContext(ctx); err != nil {
 		stop()
-		log.Fatalf("%s execute error: %v", root.Use, err)
+		os.Exit(cmd.ExitCode(err))
 	}
 }

@@ -515,6 +515,25 @@ used by a provider before adopting a strict `default: deny` policy.
 Run `gondon <command> --help` for built-in command options, or
 `gondon help <provider>` for launcher help.
 
+## Exit codes
+
+A provider run reports the exit code the agent returned inside its container, so
+scripts and CI jobs can branch on the result of a session:
+
+```sh
+gondon claude -p "Review the current changes" || echo "agent exit code: $?"
+```
+
+| Exit code | Meaning                                                                        |
+| --------- | ------------------------------------------------------------------------------ |
+| `0`       | The agent exited successfully.                                                 |
+| `1`       | A GONDON error: invalid configuration, a failed image build, or Docker access. |
+| `130`     | The run was cancelled with `Ctrl+C` or `SIGTERM` and no nonzero provider exit status was reported. |
+| other     | The agent's own exit code, including `137` for a container killed by a signal. |
+
+An agent that exits with `1` cannot be distinguished from a GONDON error by the
+exit code alone; the reported error message identifies the source.
+
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines. The
