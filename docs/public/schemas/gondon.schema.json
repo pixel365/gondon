@@ -1,0 +1,251 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://pixel365.github.io/gondon/schemas/gondon.schema.json",
+  "title": "GONDON configuration",
+  "description": "Project or global GONDON configuration. Fields may be inherited; the merged configuration is validated by GONDON.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "description": "Configuration format version. Required in the effective configuration.",
+      "type": "integer",
+      "const": 1,
+      "default": 1
+    },
+    "image": {
+      "$ref": "#/definitions/image"
+    },
+    "prepare": {
+      "description": "Build settings shared by every provider. Null clears inherited settings.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "dockerfiles": {
+          "$ref": "#/definitions/dockerfiles"
+        }
+      }
+    },
+    "mounts": {
+      "$ref": "#/definitions/mounts"
+    },
+    "providers": {
+      "description": "Provider-specific settings. Null clears all inherited provider settings.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "claude": {
+          "$ref": "#/definitions/provider"
+        },
+        "codex": {
+          "$ref": "#/definitions/provider"
+        },
+        "opencode": {
+          "$ref": "#/definitions/provider"
+        }
+      }
+    },
+    "network": {
+      "description": "HTTP(S) proxy policy and audit settings. Null clears inherited network settings.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "policy": {
+          "$ref": "#/definitions/policy"
+        },
+        "audit": {
+          "$ref": "#/definitions/audit"
+        }
+      }
+    }
+  },
+  "definitions": {
+    "nonemptyString": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "image": {
+      "description": "Base Docker image. A local image section replaces the entire inherited image; supply both name and tag. Null clears the image, which must be present in the effective configuration.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["name", "tag"],
+      "properties": {
+        "name": {
+          "description": "Base image name, optionally including a registry or namespace.",
+          "allOf": [{"$ref": "#/definitions/nonemptyString"}],
+          "examples": ["golang", "python", "debian"]
+        },
+        "tag": {
+          "description": "Base image tag. Quote numeric-looking tags so YAML treats them as strings.",
+          "allOf": [{"$ref": "#/definitions/nonemptyString"}],
+          "examples": ["latest", "stable-slim"]
+        },
+        "digest": {
+          "description": "Optional image digest used to pin the base image. Empty or null uses the image name and tag without a digest.",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "dockerfiles": {
+      "description": "Dockerfile fragments applied in listed order. Paths are relative to the configuration file that supplies them and support ${NAME} expansion. A local list replaces the inherited list; [] or null clears it.",
+      "type": ["array", "null"],
+      "items": {
+        "$ref": "#/definitions/nonemptyString"
+      },
+      "examples": [["./docker/tools.Dockerfile"]]
+    },
+    "mounts": {
+      "description": "Additional mounts under /gondon. Within the same section, local mounts replace inherited mounts with the same normalized target and retain other inherited mounts. [] or null clears the list.",
+      "type": ["array", "null"],
+      "items": {
+        "$ref": "#/definitions/mount"
+      }
+    },
+    "mount": {
+      "description": "Mount an existing host file or directory into the provider container.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "target"],
+      "properties": {
+        "source": {
+          "description": "Host path, relative to the configuration file that supplies it. Supports ${NAME} expansion.",
+          "allOf": [{"$ref": "#/definitions/nonemptyString"}],
+          "examples": ["./docs", "${HOME}/.agents/skills"]
+        },
+        "target": {
+          "description": "Absolute container path that normalizes to /gondon or a path beneath it. Overlapping mount targets are rejected by GONDON.",
+          "type": "string",
+          "pattern": "^/",
+          "examples": ["/gondon/docs", "/gondon/.agents/skills"]
+        },
+        "read_only": {
+          "description": "Whether the mount is read-only. Omitted or null uses true.",
+          "type": ["boolean", "null"],
+          "default": true
+        }
+      }
+    },
+    "provider": {
+      "description": "Settings for this provider, combined with shared project settings. Null clears inherited settings for this provider.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "dockerfiles": {
+          "description": "Provider-specific fragments applied after the shared fragments.",
+          "allOf": [{"$ref": "#/definitions/dockerfiles"}]
+        },
+        "mounts": {
+          "$ref": "#/definitions/mounts"
+        },
+        "env_file": {
+          "description": "Dotenv file read when this provider starts. Relative to the supplying configuration file; supports ${NAME} expansion. Empty or null clears it. Host values take precedence over file values.",
+          "type": ["string", "null"],
+          "examples": ["./.env", "./config/agent.env"]
+        },
+        "env": {
+          "description": "Variable names to forward, using host values before env_file values. An omitted list may be inherited; a local list replaces it. Null clears the filter and [] forwards none. With env_file and no effective filter, all file names are imported.",
+          "type": ["array", "null"],
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "examples": [["API_KEY", "API_BASE_URL"], []]
+        },
+        "network": {
+          "description": "Additions to the top-level policy, which must exist in the effective configuration. These cannot override denials or change the default action. Null clears inherited provider additions.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "allow": {
+              "$ref": "#/definitions/hosts"
+            },
+            "deny": {
+              "$ref": "#/definitions/hosts"
+            }
+          }
+        }
+      }
+    },
+    "hosts": {
+      "description": "Exact hostnames or *.subdomain patterns, without schemes, ports, or paths. Quote patterns beginning with *. Matching is case-insensitive; deny wins. A local list replaces its inherited list; [] or null clears it.",
+      "type": ["array", "null"],
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^(\\*\\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+      },
+      "examples": [["github.com", "*.example.com"]]
+    },
+    "policy": {
+      "description": "Policy for proxied HTTP(S) and WebSocket traffic. Ports other than 80/443 and literal IP destinations are denied. Null removes an inherited policy; also clear provider additions if no policy remains.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "description": "Action for unmatched hostnames. Required in the effective policy; may be inherited.",
+          "type": "string",
+          "enum": ["allow", "deny"]
+        },
+        "allow": {
+          "$ref": "#/definitions/hosts"
+        },
+        "deny": {
+          "$ref": "#/definitions/hosts"
+        }
+      }
+    },
+    "audit": {
+      "description": "Save proxied traffic. Null disables inherited audit settings without removing a policy.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "log_directory": {
+          "description": "Required in the effective audit configuration. Relative to the file that supplies it; supports ${NAME} expansion. A timestamped directory is created for each audited run.",
+          "allOf": [{"$ref": "#/definitions/nonemptyString"}],
+          "examples": ["./logs/network"]
+        },
+        "retention": {
+          "description": "Cleanup limits applied when a new audit starts. Null clears inherited limits.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "max_runs": {
+              "description": "Maximum retained runs, including the new run. 0 or null disables the count limit. An omitted value may be inherited.",
+              "type": ["integer", "null"],
+              "minimum": 0
+            },
+            "max_age": {
+              "description": "Nonnegative Go duration, such as 24h or 168h. Empty, 0s, or null disables the age limit. An omitted value may be inherited.",
+              "type": ["string", "null"],
+              "examples": ["24h", "168h", ""]
+            }
+          }
+        },
+        "redact": {
+          "description": "Request fields replaced with [REDACTED] before capture persistence. Bodies and response data are retained. Null clears inherited redaction settings.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "headers": {
+              "description": "Request-header names, matched case-insensitively. A local list replaces the inherited list; [] or null clears it.",
+              "allOf": [{"$ref": "#/definitions/redactedNames"}],
+              "examples": [["Authorization", "X-API-Key"]]
+            },
+            "query_parameters": {
+              "description": "Query-parameter names, matched case-sensitively. A local list replaces the inherited list; [] or null clears it.",
+              "allOf": [{"$ref": "#/definitions/redactedNames"}],
+              "examples": [["access_token", "api_key"]]
+            }
+          }
+        }
+      }
+    },
+    "redactedNames": {
+      "type": ["array", "null"],
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/nonemptyString"
+      }
+    }
+  }
+}

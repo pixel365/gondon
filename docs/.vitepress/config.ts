@@ -25,7 +25,8 @@ export default defineConfig({
           { text: 'Overview', link: '/configuration/' },
           { text: 'Global configuration and inheritance', link: '/configuration/inheritance' },
           { text: 'Mounts', link: '/configuration/mounts' },
-          { text: 'Environment variables', link: '/configuration/environment-variables' }
+          { text: 'Environment variables', link: '/configuration/environment-variables' },
+          { text: 'Editor support', link: '/configuration/editor-support' }
         ]
       },
       {

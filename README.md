@@ -114,6 +114,9 @@ including its shared provider state and authentication data.
 
 ## Configuration
 
+For IDE completion and diagnostics in YAML configuration files, see
+[editor support](docs/configuration/editor-support.md) and the provided JSON Schema.
+
 By default, `gondon` reads `.gondon.yaml` or `.gondon.yml` from the current
 directory. Pass an explicit configuration file with `--config`:
 

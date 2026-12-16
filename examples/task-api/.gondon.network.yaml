@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://pixel365.github.io/gondon/schemas/gondon.schema.json
 # GONDON example: task-api with network controls.
 #
 # Identical to .gondon.yaml plus network.policy and network.audit. Try it

@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://pixel365.github.io/gondon/schemas/gondon.schema.json
 # GONDON example: task-api (everyday configuration).
 #
 # This file demonstrates image selection, Dockerfile fragments, shared and

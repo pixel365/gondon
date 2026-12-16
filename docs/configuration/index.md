@@ -5,6 +5,9 @@ The project file selects a base image and can add tooling, mounts, provider
 settings, and network controls. An optional user configuration supplies defaults
 shared across projects.
 
+For IDE completion and configuration diagnostics, associate the
+[GONDON JSON Schema](./editor-support.md) with your YAML files.
+
 ## Select a configuration file
 
 By default, GONDON looks for `.gondon.yaml`, then `.gondon.yml`, in the current
