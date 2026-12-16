@@ -1,0 +1,74 @@
+# GONDON example: task-api (everyday configuration).
+#
+# This file demonstrates image selection, Dockerfile fragments, shared and
+# provider-specific mounts, and environment forwarding. It adds no network
+# controls of its own; optional global defaults still apply. For a project
+# network policy and audit, use the companion file:
+#
+#   gondon --config .gondon.network.yaml claude
+#
+# See README.md for a walkthrough of every file in this directory.
+# All host paths are relative to this directory, so the example works from any
+# checkout and needs no host-specific variables such as ${HOME}.
+
+version: 1
+
+# Base image for every provider. Alpine keeps the prepared image small, and
+# the task-api code itself needs only the built-in toolbox (python3).
+# To pin the base image, set image.digest to the actual digest for this
+# image name and tag.
+image:
+  name: python
+  tag: 3.15-alpine
+
+# Shared Dockerfile fragments run for every provider, in listed order,
+# after GONDON's runtime and provider setup.
+prepare:
+  dockerfiles:
+    - ./docker/tools.Dockerfile
+
+# Shared mounts are visible to Claude, Codex, and OpenCode. The project
+# directory itself is mounted automatically as the workspace; these entries
+# expose extra host paths under /gondon.
+mounts:
+  - source: ./docs
+    target: /gondon/docs
+    read_only: true
+
+providers:
+  claude:
+    # Provider fragments run after the shared ones, only for this provider.
+    dockerfiles:
+      - ./docker/claude.Dockerfile
+    # Project instructions for Claude Code; additional mounts make /gondon
+    # an additional working directory so Claude can discover them.
+    mounts:
+      - source: ./instructions/CLAUDE.md
+        target: /gondon/CLAUDE.md
+        read_only: true
+    # Names are forwarded from config/agent.env (host values take precedence)
+    # and read again on every launch, so app.py picks up quota changes.
+    env_file: ./config/agent.env
+    env:
+      - EXAMPLE_PROJECT_NAME
+      - EXAMPLE_TASKS_QUOTA
+  codex:
+    mounts:
+      - source: ./instructions/AGENTS.md
+        target: /gondon/AGENTS.md
+        read_only: true
+    env_file: ./config/agent.env
+    env:
+      - EXAMPLE_PROJECT_NAME
+      - EXAMPLE_TASKS_QUOTA
+  opencode:
+    # OpenCode selects a mounted external configuration at
+    # /gondon/opencode/opencode.json through OPENCODE_CONFIG.
+    mounts:
+      - source: ./config/opencode.json
+        target: /gondon/opencode/opencode.json
+        read_only: true
+    env_file: ./config/agent.env
+    env:
+      - EXAMPLE_PROJECT_NAME
+      - EXAMPLE_TASKS_QUOTA
