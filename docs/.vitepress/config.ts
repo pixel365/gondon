@@ -27,6 +27,10 @@ export default defineConfig({
           { text: 'Mounts', link: '/configuration/mounts' },
           { text: 'Environment variables', link: '/configuration/environment-variables' }
         ]
+      },
+      {
+        text: 'Images and tooling',
+        items: [{ text: 'Overview', link: '/images/' }]
       }
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/pixel365/gondon' }],

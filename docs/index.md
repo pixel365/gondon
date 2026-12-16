@@ -19,6 +19,9 @@ additional tooling, mounts, and network settings.
 Read the [configuration overview](./configuration/index.md) to learn how to
 select a configuration file, inspect effective settings, and validate changes.
 
+Read the [images and tooling overview](./images/index.md) to choose a base image,
+see the built-in tools, and prepare an environment before starting an agent.
+
 The documentation site is under development. For detailed configuration examples,
 the command reference, and the security model, see the
 [project README](https://github.com/pixel365/gondon#readme).
