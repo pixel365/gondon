@@ -171,5 +171,5 @@ gondon prepare claude --force
 ```
 
 Docker may still reuse its build cache. See the
-[images overview](./index.md#reuse-and-rebuilding) for prepared-image reuse and
-rebuild behavior.
+[image cache guide](./cache.md) for prepared-image reuse, rebuild behavior, and
+cleanup after changing fragments.

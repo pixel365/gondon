@@ -32,7 +32,8 @@ export default defineConfig({
         text: 'Images and tooling',
         items: [
           { text: 'Overview', link: '/images/' },
-          { text: 'Dockerfile fragments', link: '/images/dockerfile-fragments' }
+          { text: 'Dockerfile fragments', link: '/images/dockerfile-fragments' },
+          { text: 'Image cache', link: '/images/cache' }
         ]
       }
     ],

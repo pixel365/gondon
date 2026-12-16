@@ -124,6 +124,10 @@ gondon prepare claude --force
 
 Docker can still reuse its build cache during this build.
 
+See [image cache](./cache.md) to inspect current and historical images with
+`gondon cache list`, preview cleanup candidates, and remove eligible images
+with `gondon cache prune --apply`.
+
 Project files, additional mounts, and provider state are attached at runtime.
 See [mounts](../configuration/mounts.md) and
 [environment variables](../configuration/environment-variables.md) for their
