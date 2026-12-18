@@ -10,7 +10,7 @@ ARG GH_VERSION=2.107.0
 # renovate: datasource=github-releases depName=rtk-ai/rtk
 ARG RTK_VERSION=1.3.0
 # renovate: datasource=github-releases depName=astral-sh/uv
-ARG UV_VERSION=0.13.15
+ARG UV_VERSION=0.14.0
 # renovate: datasource=github-releases depName=mikefarah/yq
 ARG YQ_VERSION=4.55.1
 ARG PROVIDER_PACKAGES=""
