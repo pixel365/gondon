@@ -47,6 +47,7 @@ const (
 )
 
 type RunRequest struct {
+	Labels             map[string]string
 	Input              io.Reader
 	Output             io.Writer
 	NetworkProxy       *NetworkProxy
@@ -68,6 +69,7 @@ type Mount struct {
 }
 
 type NetworkProxy struct {
+	Labels              map[string]string
 	CertificatePath     string
 	LogDirectory        string
 	NetworkName         string
@@ -97,11 +99,16 @@ func (c *Client) Run(ctx context.Context, request RunRequest) (runErr error) {
 		return err
 	}
 	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
 		_, _ = c.api.ContainerRemove(
-			context.Background(),
+			cleanup,
 			createdContainer.ID,
 			mobyclient.ContainerRemoveOptions{Force: true},
 		)
+		if request.Labels[RunLabel] != "" {
+			runErr = errors.Join(runErr, c.waitRemoved(cleanup, createdContainer.ID))
+		}
 	}()
 
 	attached, err := c.attachContainer(ctx, createdContainer.ID)
@@ -195,6 +202,7 @@ func (c *Client) startNetworkProxy(
 
 func networkProxyConfig(proxy *NetworkProxy) *container.Config {
 	return &container.Config{
+		Labels:     proxy.Labels,
 		Cmd:        networkProxyCommand(proxy),
 		Entrypoint: networkProxyEntrypointCommand(),
 		Image:      networkProxyImage,
@@ -346,7 +354,8 @@ func (c *Client) ensureImage(ctx context.Context, image string) error {
 }
 
 func (c *Client) removeNetworkProxy(proxy *NetworkProxy, proxyID string) {
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 	if proxyID != "" {
 		_, _ = c.api.ContainerStop(ctx, proxyID, mobyclient.ContainerStopOptions{})
 		if proxy.LogDirectory != "" {
@@ -425,6 +434,7 @@ func (c *Client) createContainer(
 	}
 	createdContainer, err := c.api.ContainerCreate(ctx, mobyclient.ContainerCreateOptions{
 		Config: &container.Config{
+			Labels:       request.Labels,
 			AttachStdin:  true,
 			AttachStdout: true,
 			AttachStderr: true,

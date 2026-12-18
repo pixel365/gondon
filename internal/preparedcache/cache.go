@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pixel365/gondon/internal/filelock"
 	"github.com/pixel365/gondon/internal/project"
 )
 
@@ -58,6 +59,18 @@ func Load(configFile string) (Project, error) {
 }
 
 func Record(configFile string, providerName string, imageReference string) error {
+	directory, err := projectIndexDirectory(configFile)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(directory, 0700); err != nil {
+		return err
+	}
+	guard, err := filelock.Acquire(filepath.Join(directory, indexFileName+".lock"), true)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = guard.Close() }()
 	index, err := Load(configFile)
 	if err != nil {
 		return err

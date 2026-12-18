@@ -27,6 +27,9 @@ steps can be added without changing the workflow.
 - **Observable egress** — audit proxied HTTP(S) traffic or apply global and
   provider-specific hostname policies.
 
+Start a separate task from HEAD with `gondon --worktree=auth codex`. Review and
+resume it using the [Git worktree guide](docs/worktrees.md).
+
 ## Requirements
 
 - Docker daemon available to the current user

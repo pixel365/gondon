@@ -16,7 +16,8 @@ export default defineConfig({
         text: 'Getting started',
         items: [
           { text: 'Installation', link: '/installation' },
-          { text: 'Quick start', link: '/quick-start' }
+          { text: 'Quick start', link: '/quick-start' },
+          { text: 'Git worktrees', link: '/worktrees' }
         ]
       },
       {
