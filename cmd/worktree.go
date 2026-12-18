@@ -76,7 +76,7 @@ func manageWorktree(cmd *cobra.Command, args []string, client dockerClientFunc) 
 	if cmd.Name() == "diff" {
 		return s.Diff(ctx, r, cmd.OutOrStdout(), cmd.ErrOrStderr())
 	}
-	if err = s.Verify(ctx, r); err != nil {
+	if _, err = s.Ready(ctx, r); err != nil {
 		return err
 	}
 	_, err = fmt.Fprintln(cmd.OutOrStdout(), r.Path)

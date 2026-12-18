@@ -75,22 +75,26 @@ func TestUnsupportedGitConfigurations(t *testing.T) {
 func TestDamagedRecords(t *testing.T) {
 	s, r := fixture(t)
 	require.NoError(t, os.WriteFile(filepath.Join(s.State, "broken.json"), []byte("{"), 0600))
-	r.Phase = "creating"
+	r.Phase = phaseCreating
+	r.DirectoryID = "" // Older interrupted creations have no durable proof of ownership.
 	require.NoError(t, s.Save(r))
 	var out bytes.Buffer
 	require.NoError(t, s.List(t.Context(), &out))
-	require.Contains(t, out.String(), "creating")
+	require.Contains(t, out.String(), phaseCreating)
 	require.Contains(t, out.String(), "broken")
 	require.Error(t, s.Remove(t.Context(), r, false, io.Discard))
 }
 func TestInterruptedRemoval(t *testing.T) {
 	s, r := fixture(t)
-	r.Phase = "removing"
+	r.Phase = phaseRemoving
 	r.RemovalOID = r.Base
 	require.NoError(t, s.Save(r))
 	ctx := t.Context()
-	require.Error(t, s.Remove(ctx, r, false, io.Discard))
-	_, err := git(ctx, s.Source, "worktree", "remove", "--", r.Path)
+	require.NoError(t, s.Remove(ctx, r, true, io.Discard))
+	saved, err := s.Read(r.Name)
+	require.NoError(t, err)
+	require.Equal(t, phaseRemoving, saved.Phase)
+	_, err = git(ctx, s.Source, "worktree", "remove", "--", r.Path)
 	require.NoError(t, err)
 	require.NoError(t, s.Remove(ctx, r, true, io.Discard))
 	_, err = s.Read(r.Name)
@@ -105,4 +109,32 @@ func TestInvalidNames(t *testing.T) {
 		require.Error(t, ValidateName(name))
 	}
 	require.NoError(t, ValidateName(strings.Repeat("x", 48)))
+}
+
+func TestRecoverIntactCheckout(t *testing.T) {
+	s, r := fixture(t)
+	for _, phase := range []string{phaseCreating, phaseRemoving} {
+		t.Run(phase, func(t *testing.T) {
+			pending := r
+			pending.Phase = phase
+			if phase == phaseCreating {
+				pending.Registration = ""
+			}
+			recovered, err := s.Ready(t.Context(), pending)
+			require.NoError(t, err)
+			require.Equal(t, r, recovered)
+
+			pending.DirectoryID = "replaced"
+			_, err = s.Ready(t.Context(), pending)
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestListShowsIgnoredFiles(t *testing.T) {
+	s, r := fixture(t)
+	require.NoError(t, os.WriteFile(filepath.Join(r.Path, "ignored"), nil, 0o600))
+	var out bytes.Buffer
+	require.NoError(t, s.List(t.Context(), &out))
+	require.Contains(t, out.String(), `state="ignored files"`)
 }

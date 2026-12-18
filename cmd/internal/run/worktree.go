@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -157,6 +158,7 @@ func (t *session) run(
 	client DockerClient,
 	configPath string,
 	req docker.RunRequest,
+	launch func(context.Context, docker.RunRequest) error,
 ) (result error) {
 	ctx := cmd.Context()
 	s := t.store
@@ -168,17 +170,9 @@ func (t *session) run(
 	if err != nil {
 		return err
 	}
-	r := t.record
-	if t.resume && r.Run != "" {
-		if err = s.CheckStopped(ctx, r, engine); err != nil {
-			return err
-		}
-	}
-	if !t.resume {
-		r, err = s.Create(ctx, r.Name, configPath)
-		if err != nil {
-			return err
-		}
+	r, err := t.openCheckout(cmd, engine, configPath)
+	if err != nil {
+		return err
 	}
 	if err := t.describe(cmd, r); err != nil {
 		return err
@@ -220,12 +214,31 @@ func (t *session) run(
 		docker.Mount{Source: view.Objects, Target: worktree.ContainerGitDirectory + "/objects", ReadOnly: true},
 		docker.Mount{Source: view.Gitfile, Target: req.WorkspaceDirectory + "/.git", ReadOnly: true},
 	)
-	return t.execute(ctx, client, r, engine, engineID, req)
+	return t.execute(ctx, launch, r, engine, engineID, req)
+}
+
+func (t *session) openCheckout(cmd *cobra.Command, engine worktree.Engine, configPath string) (worktree.Record, error) {
+	r := t.record
+	if t.resume {
+		if r.Run != "" {
+			return r, t.store.CheckStopped(cmd.Context(), r, engine)
+		}
+		return r, nil
+	}
+	if runtime.GOOS != "linux" {
+		if _, err := fmt.Fprintln(
+			cmd.ErrOrStderr(),
+			"This platform supports worktree creation, but gondon worktree remove currently requires Linux.",
+		); err != nil {
+			return r, err
+		}
+	}
+	return t.store.Create(cmd.Context(), r.Name, configPath)
 }
 
 func (t *session) execute(
 	ctx context.Context,
-	client DockerClient,
+	launch func(context.Context, docker.RunRequest) error,
 	r worktree.Record,
 	engine worktree.Engine,
 	engineID string,
@@ -237,15 +250,12 @@ func (t *session) execute(
 		return err
 	}
 	req.Labels = map[string]string{docker.TreeLabel: s.ID + "/" + r.Name, docker.RunLabel: id}
-	if req.NetworkProxy != nil {
-		req.NetworkProxy.Labels = req.Labels
-	}
 	r.Run = id
 	r.Engine = engineID
 	if err = s.Save(r); err != nil {
 		return err
 	}
-	runErr := client.Run(ctx, req)
+	runErr := launch(ctx, req)
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if err = s.CheckStopped(cleanup, r, engine); err == nil {
@@ -279,9 +289,16 @@ func (t *session) prepare(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	t.record = r
-	if err = s.Verify(ctx, r); err != nil {
+	phase := r.Phase
+	r, err = s.Ready(ctx, r)
+	if err != nil {
 		return err
+	}
+	t.record = r
+	if phase != worktree.PhaseReady {
+		if err := s.Save(r); err != nil {
+			return err
+		}
 	}
 	if err = s.Supported(ctx, r.Path, "HEAD"); err != nil {
 		return err

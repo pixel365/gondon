@@ -21,6 +21,12 @@ import (
 var taskName = regexp.MustCompile("^[a-z0-9][a-z0-9_-]{0,47}$")
 var deviceName = regexp.MustCompile("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$")
 
+const (
+	phaseCreating = "creating"
+	PhaseReady    = "ready"
+	phaseRemoving = "removing"
+)
+
 type Store struct {
 	Source, Common, ID, Trees, State, Base string
 	Dirty                                  bool
@@ -251,7 +257,7 @@ func (s Store) Create(ctx context.Context, name, config string) (Record, error) 
 		Base:    s.Base,
 		Config:  config,
 		Created: time.Now().UTC(),
-		Phase:   "creating",
+		Phase:   phaseCreating,
 	}
 	if err := s.Available(ctx, name); err != nil {
 		return r, err
@@ -262,6 +268,18 @@ func (s Store) Create(ctx context.Context, name, config string) (Record, error) 
 	if err := s.Save(r); err != nil {
 		return r, err
 	}
+	// Reserve the directory exclusively and record its identity before Git registers it.
+	if err := os.Mkdir(r.Path, 0o700); err != nil {
+		return r, err
+	}
+	id, err := directoryID(r.Path)
+	if err != nil {
+		return r, err
+	}
+	r.DirectoryID = id
+	if err := s.Save(r); err != nil {
+		return r, err
+	}
 	if _, err := git(ctx, s.Source, "worktree", "add", "-b", r.Branch, "--", r.Path, r.Base); err != nil {
 		return r, fmt.Errorf("inspect %q and %s: %w", r.Path, r.Branch, err)
 	}
@@ -269,14 +287,9 @@ func (s Store) Create(ctx context.Context, name, config string) (Record, error) 
 	if err != nil {
 		return r, err
 	}
-	r.DirectoryID, err = directoryID(r.Path)
-	if err != nil {
-		return r, err
-	}
 	r.Registration = reg
-	r.Phase = "ready"
-	// #nosec G302 -- Owner needs execute permission on the worktree directory.
-	if err := os.Chmod(r.Path, 0700); err != nil {
+	r.Phase = PhaseReady
+	if err := s.Verify(ctx, r); err != nil {
 		return r, err
 	}
 	if err := s.Save(r); err != nil {
@@ -311,7 +324,7 @@ func (s Store) registration(ctx context.Context, r Record) (string, error) {
 }
 
 func (s Store) Verify(ctx context.Context, r Record) error {
-	if r.Phase != "ready" {
+	if r.Phase != PhaseReady {
 		return fmt.Errorf("worktree %q is %s; inspect git worktree list --porcelain", r.Path, r.Phase)
 	}
 	identity, err := directoryID(r.Path)
@@ -327,6 +340,63 @@ func (s Store) Verify(ctx context.Context, r Record) error {
 	}
 	if id != r.Registration {
 		return fmt.Errorf("registration ID changed for %q", r.Path)
+	}
+	return nil
+}
+
+// Ready verifies a usable checkout without writing metadata. Callers that
+// persist a recovered record must hold the task lock.
+func (s Store) Ready(ctx context.Context, r Record) (Record, error) {
+	switch r.Phase {
+	case PhaseReady:
+		return r, s.Verify(ctx, r)
+	case phaseCreating:
+		if r.DirectoryID == "" {
+			return r, fmt.Errorf(
+				"creation of %q did not record directory ownership; inspect git worktree list --porcelain",
+				r.Path,
+			)
+		}
+		reg, err := s.registration(ctx, r)
+		if err != nil {
+			return r, err
+		}
+		if r.Registration != "" && r.Registration != reg {
+			return r, fmt.Errorf("registration changed during creation of %q", r.Path)
+		}
+		r.Registration = reg
+	case phaseRemoving:
+	default:
+		return r, fmt.Errorf("unexpected worktree phase %q", r.Phase)
+	}
+	phase := r.Phase
+	r.Phase = PhaseReady
+	if err := s.Verify(ctx, r); err != nil {
+		return r, err
+	}
+	if err := s.Supported(ctx, r.Path, "HEAD"); err != nil {
+		return r, err
+	}
+	if phase == phaseCreating {
+		if err := verifyCreatedCheckout(ctx, r); err != nil {
+			return r, err
+		}
+	}
+	r.RemovalOID = ""
+	return r, nil
+}
+
+func verifyCreatedCheckout(ctx context.Context, r Record) error {
+	head, err := value(ctx, r.Path, "rev-parse", "HEAD")
+	if err != nil {
+		return err
+	}
+	status, err := git(ctx, r.Path, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	if err != nil {
+		return err
+	}
+	if head != r.Base || len(status) != 0 {
+		return fmt.Errorf("incomplete or modified checkout at %q; inspect before recovery", r.Path)
 	}
 	return nil
 }

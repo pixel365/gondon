@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/term"
+	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
@@ -69,6 +70,8 @@ type Mount struct {
 }
 
 type NetworkProxy struct {
+	FinishAudit         func() error
+	containerID         string
 	Labels              map[string]string
 	CertificatePath     string
 	LogDirectory        string
@@ -79,14 +82,15 @@ type NetworkProxy struct {
 }
 
 func (c *Client) Run(ctx context.Context, request RunRequest) (runErr error) {
+	if proxy := request.NetworkProxy; proxy != nil {
+		defer func() { runErr = errors.Join(runErr, proxy.finishRun()) }()
+	}
 	if request.PullImage {
 		if err := c.pullImage(ctx, request.Image); err != nil {
 			return err
 		}
 	}
 	if request.NetworkProxy != nil {
-		defer removeNetworkProxyScripts(request.NetworkProxy)
-
 		stopProxy, err := c.startNetworkProxy(ctx, request.NetworkProxy)
 		if err != nil {
 			return err
@@ -170,6 +174,7 @@ func (c *Client) startNetworkProxy(
 
 		return nil, fmt.Errorf("create network proxy: %w", err)
 	}
+	proxy.containerID = proxyContainer.ID
 	if _, err := c.api.NetworkConnect(ctx, networkName, mobyclient.NetworkConnectOptions{
 		Container: proxyContainer.ID,
 		EndpointConfig: &network.EndpointSettings{
@@ -361,9 +366,23 @@ func (c *Client) removeNetworkProxy(proxy *NetworkProxy, proxyID string) {
 		if proxy.LogDirectory != "" {
 			c.writeNetworkProxyLog(ctx, proxy.LogDirectory, proxyID)
 		}
-		_, _ = c.api.ContainerRemove(ctx, proxyID, mobyclient.ContainerRemoveOptions{Force: true})
+		_, err := c.api.ContainerRemove(ctx, proxyID, mobyclient.ContainerRemoveOptions{Force: true})
+		if err == nil || errdefs.IsNotFound(err) {
+			proxy.containerID = ""
+		}
 	}
 	_, _ = c.api.NetworkRemove(ctx, proxy.NetworkName, mobyclient.NetworkRemoveOptions{})
+}
+
+func (proxy *NetworkProxy) finishRun() error {
+	removeNetworkProxyScripts(proxy)
+	if proxy.FinishAudit == nil {
+		return nil
+	}
+	if proxy.containerID != "" {
+		return fmt.Errorf("audit retained: removal of proxy container %s is unconfirmed", proxy.containerID)
+	}
+	return proxy.FinishAudit()
 }
 
 func removeNetworkProxyScripts(proxy *NetworkProxy) {

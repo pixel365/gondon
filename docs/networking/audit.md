@@ -85,23 +85,25 @@ With no redaction settings, no request fields are automatically redacted.
 
 ## Retention
 
-Retention runs when a new audited run directory is created. It is not a
-background cleanup service.
+Retention runs when an audited session starts or finishes. Active sessions are excluded from both limits.
 
 | Setting | Behavior |
 | --- | --- |
-| `retention.max_runs` | Keep at most this many run directories, including the new run. Omitted or `0` disables the count limit. |
+| `retention.max_runs` | Keep at most this many completed runs. Omitted or `0` disables the count limit. |
 | `retention.max_age` | Remove runs older than this duration, based on the timestamp in their directory name. Omitted, empty, or `0s` disables the age limit. |
 
 `max_runs` must be nonnegative. `max_age` must be a nonnegative Go duration,
 such as `24h` or `168h`; use hours rather than a day suffix such as `7d`.
 When both limits are enabled, GONDON removes expired runs first, then the oldest
-remaining runs beyond the count limit. The run being created is retained.
+remaining runs beyond the count limit.
 
 Cleanup considers only direct child directories whose names match GONDON's
 timestamp-and-identifier format. It leaves other files and directories alone.
 All audited runs sharing the same log directory share these retention limits,
-including runs from different providers or projects.
+including runs from different providers or projects. If GONDON is killed or cannot
+confirm proxy removal, it leaves an empty sibling directory named `<run>.active`.
+After confirming that the corresponding proxy has stopped, remove that empty
+marker to make the logs eligible for retention again.
 
 If limits are inherited from the user configuration, omitting them locally
 keeps them. Set `max_runs: 0` and `max_age: ""` to disable both inherited limits.

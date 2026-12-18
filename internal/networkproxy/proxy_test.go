@@ -219,3 +219,23 @@ func assertDirectoryRemoved(t *testing.T, directory string) {
 	_, err := os.Stat(directory)
 	assert.ErrorIs(t, err, os.ErrNotExist)
 }
+
+func TestRetentionProtectsOverlappingAuditRuns(t *testing.T) {
+	t.Setenv(stateHomeEnvironmentVariable, t.TempDir())
+	audit := &config.AuditConfig{
+		LogDirectory: t.TempDir(),
+		Retention:    config.AuditRetention{MaxRuns: 1},
+	}
+	first, err := Setup(audit, nil)
+	require.NoError(t, err)
+	second, err := Setup(audit, nil)
+	require.NoError(t, err)
+	require.DirExists(t, first.LogDirectory)
+
+	require.NoError(t, second.FinishAudit())
+	require.DirExists(t, first.LogDirectory)
+	require.DirExists(t, second.LogDirectory)
+	require.NoError(t, first.FinishAudit())
+	require.NoDirExists(t, first.LogDirectory)
+	require.DirExists(t, second.LogDirectory)
+}

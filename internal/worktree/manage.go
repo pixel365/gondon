@@ -82,7 +82,7 @@ func (s Store) List(ctx context.Context, out io.Writer) error {
 }
 
 func (s Store) Diff(ctx context.Context, r Record, out, diag io.Writer) error {
-	if err := s.Verify(ctx, r); err != nil {
+	if _, err := s.Ready(ctx, r); err != nil {
 		return err
 	}
 	if r.Run != "" {
@@ -213,30 +213,53 @@ func (s Store) Remove(ctx context.Context, r Record, dry bool, out io.Writer) er
 	if r.Run != "" {
 		return fmt.Errorf("unfinished run; verify the Docker engine before removal")
 	}
-	if r.Phase != "removing" {
-		if err := s.removable(ctx, r); err != nil {
-			return err
+	if r.Phase == phaseRemoving {
+		if _, err := os.Lstat(r.Path); errors.Is(err, fs.ErrNotExist) {
+			return s.finishRemoval(ctx, r, dry)
 		}
-		if dry {
-			return nil
-		}
-		if err := s.removable(ctx, r); err != nil {
-			return err
-		}
-		oid, err := value(ctx, r.Path, "rev-parse", "HEAD")
+	}
+	if r.Phase != PhaseReady {
+		ready, err := s.Ready(ctx, r)
 		if err != nil {
 			return err
 		}
-		r.RemovalOID = oid
-		r.Phase = "removing"
-		if err := s.Save(r); err != nil {
-			return err
-		}
-		if _, err := git(ctx, s.Source, "worktree", "remove", "--", r.Path); err != nil {
-			return err
+		r = ready
+		if !dry {
+			if err := s.Save(r); err != nil {
+				return err
+			}
 		}
 	}
-	return s.finishRemoval(ctx, r, dry)
+	if err := s.removable(ctx, r); err != nil {
+		return err
+	}
+	if dry {
+		return nil
+	}
+	return s.removeCheckout(ctx, r)
+}
+
+func (s Store) removeCheckout(ctx context.Context, r Record) error {
+	if err := s.removable(ctx, r); err != nil {
+		return err
+	}
+	oid, err := value(ctx, r.Path, "rev-parse", "HEAD")
+	if err != nil {
+		return err
+	}
+	r.RemovalOID = oid
+	r.Phase = phaseRemoving
+	if err := s.Save(r); err != nil {
+		return err
+	}
+	if _, err := git(ctx, s.Source, "worktree", "remove", "--", r.Path); err != nil {
+		ready, verifyErr := s.Ready(ctx, r)
+		if verifyErr == nil {
+			return errors.Join(err, s.Save(ready))
+		}
+		return errors.Join(err, verifyErr)
+	}
+	return s.finishRemoval(ctx, r, false)
 }
 
 func (s Store) finishRemoval(ctx context.Context, r Record, dry bool) error {
@@ -356,12 +379,22 @@ func (s Store) listOne(ctx context.Context, r Record, out io.Writer) error {
 		}
 	} else {
 		head, err := value(ctx, r.Path, "rev-parse", "HEAD")
-		status, statusErr := git(ctx, r.Path, "status", "--porcelain=v1", "-z")
+		status, statusErr := git(
+			ctx,
+			r.Path,
+			"status",
+			"--porcelain=v1",
+			"-z",
+			"--untracked-files=normal",
+			"--ignored=matching",
+		)
 		switch {
 		case err != nil || statusErr != nil:
 			state = "needs inspection"
 		case r.Run != "":
 			state = "active or interrupted"
+		case bytes.HasPrefix(status, []byte("!! ")):
+			state = "ignored files"
 		case len(status) > 0:
 			state = "modified"
 		default:

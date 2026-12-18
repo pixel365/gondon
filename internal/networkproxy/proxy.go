@@ -122,6 +122,7 @@ def request(flow: http.HTTPFlow) -> None:
 )
 
 type Settings struct {
+	FinishAudit         func() error
 	CertificatePath     string
 	LogDirectory        string
 	ProxyConfigPath     string
@@ -147,7 +148,7 @@ func Setup(audit *config.AuditConfig, policy *networkpolicy.Policy) (Settings, e
 	if policy != nil {
 		policyScriptPath, err := createPolicyScript(proxyConfigPath, *policy)
 		if err != nil {
-			return Settings{}, err
+			return Settings{}, errors.Join(err, discardAudit(settings))
 		}
 		settings.PolicyScriptPath = policyScriptPath
 	}
@@ -184,13 +185,35 @@ func SetupTemporaryAudit(redaction config.AuditRedaction) (Settings, func() erro
 	return settings, cleanup, nil
 }
 
-func configureAudit(settings *Settings, audit config.AuditConfig) error {
+func discardAudit(settings Settings) error {
+	if settings.LogDirectory == "" {
+		return nil
+	}
+	return errors.Join(removeRunDirectory(settings.LogDirectory), os.Remove(settings.LogDirectory+".active"))
+}
+
+func configureAudit(settings *Settings, audit config.AuditConfig) (result error) {
 	if err := ensureDirectory(audit.LogDirectory); err != nil {
 		return fmt.Errorf("create network audit log directory %q: %w", audit.LogDirectory, err)
 	}
 	logDirectory, err := createRunDirectory(audit.LogDirectory)
 	if err != nil {
 		return fmt.Errorf("create network audit run directory in %q: %w", audit.LogDirectory, err)
+	}
+	settings.LogDirectory = logDirectory
+	defer func() {
+		if result != nil {
+			result = errors.Join(result, discardAudit(*settings))
+		}
+	}()
+	settings.FinishAudit = func() error {
+		if err := os.Remove(logDirectory + ".active"); err != nil {
+			return err
+		}
+		if hasRetention(audit.Retention) {
+			return cleanupRunDirectories(audit, "", time.Now().UTC())
+		}
+		return nil
 	}
 	if hasRetention(audit.Retention) {
 		if err := cleanupRunDirectories(audit, logDirectory, time.Now().UTC()); err != nil {
@@ -205,7 +228,6 @@ func configureAudit(settings *Settings, audit config.AuditConfig) error {
 	if err != nil {
 		return err
 	}
-	settings.LogDirectory = logDirectory
 	settings.RedactionScriptPath = redactionScriptPath
 
 	return nil
@@ -379,9 +401,15 @@ func auditRunDirectories(parentDirectory string) ([]runDirectory, error) {
 		if !ok {
 			continue
 		}
+		path := filepath.Join(parentDirectory, entry.Name())
+		if _, err := os.Lstat(path + ".active"); err == nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
 		runDirectories = append(runDirectories, runDirectory{
 			createdAt: createdAt,
-			path:      filepath.Join(parentDirectory, entry.Name()),
+			path:      path,
 		})
 	}
 	sort.Slice(runDirectories, func(first int, second int) bool {
@@ -474,9 +502,15 @@ func createRunDirectory(parentDirectory string) (string, error) {
 		parentDirectory,
 		time.Now().UTC().Format(runDirectoryTimeFormat)+"-"+hex.EncodeToString(identifier),
 	)
+	// Publish the marker first so another process cannot prune the new run
+	// between directory creation and proxy startup.
+	marker := directory + ".active"
+	if err := os.Mkdir(marker, 0o700); err != nil {
+		return "", err
+	}
 	// #nosec G302,G703 -- The parent directory is explicitly selected in the audit configuration.
 	if err := os.Mkdir(directory, 0o700); err != nil {
-		return "", err
+		return "", errors.Join(err, os.Remove(marker))
 	}
 
 	return directory, nil
