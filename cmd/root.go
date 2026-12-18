@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/spf13/cobra"
 
@@ -48,8 +49,9 @@ func newRootCommand(newDockerClient dockerClientFunc) *cobra.Command {
 	providers := mustProviderRegistry()
 
 	cmd := &cobra.Command{
-		Use:   "gondon",
-		Short: "Run coding agents in isolated project environments",
+		TraverseChildren: true,
+		Use:              "gondon",
+		Short:            "Run coding agents in isolated project environments",
 		Long: "GONDON prepares reproducible Docker environments for coding agents. It mounts the " +
 			"current project into an isolated container and can control mounts, network access, " +
 			"and provider state.",
@@ -72,7 +74,26 @@ func newRootCommand(newDockerClient dockerClientFunc) *cobra.Command {
 		"",
 		"Path to the configuration file",
 	)
+	cmd.Flags().StringArray("worktree", nil, "Create a worktree (use --worktree=NAME for a named task)")
+	cmd.Flags().Lookup("worktree").NoOptDefVal = run.AutoName
+	cmd.Flags().StringArray("resume-worktree", nil, "Resume an existing task by name")
+	cmd.Args = func(c *cobra.Command, args []string) error {
+		if len(args) > 0 {
+			return fmt.Errorf("unknown command %q; for named worktrees use --worktree=NAME PROVIDER", args[0])
+		}
+		return nil
+	}
+	cmd.RunE = func(c *cobra.Command, args []string) error { return c.Help() }
 	cmd.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		if _, err := providers.Lookup(
+			cmd.Name(),
+		); err != nil &&
+			(cmd.Root().Flags().Changed("worktree") || cmd.Root().Flags().Changed("resume-worktree")) {
+			return fmt.Errorf("worktree flags require a provider; use --worktree=NAME PROVIDER")
+		}
+		if (cmd.Parent() != nil && cmd.Parent().Name() == "worktree") || cmd == cmd.Root() {
+			return nil
+		}
 		switch cmd.Name() {
 		case "init", "check", "config":
 			return nil
@@ -89,6 +110,9 @@ func newRootCommand(newDockerClient dockerClientFunc) *cobra.Command {
 		return err
 	}
 
+	wt := worktreeCommand(newDockerClient)
+	wt.GroupID = providerEnvironmentsGroup
+	cmd.AddCommand(wt)
 	initCommand := initcommand.NewInitCommand()
 	initCommand.GroupID = gettingStartedGroup
 

@@ -72,6 +72,25 @@ func RunProvider(
 	providers *provider.Registry,
 	configureNetworkProxy NetworkProxyConfigurationFunc,
 ) error {
+	task, err := selectSession(cmd)
+	if err != nil {
+		return err
+	}
+	if task != nil {
+		defer func() { _ = task.lock.Close() }()
+	}
+	return runSelected(cmd, args, newDockerClient, selectedProvider, providers, configureNetworkProxy, task)
+}
+
+func runSelected(
+	cmd *cobra.Command,
+	args []string,
+	newDockerClient DockerClientFunc,
+	selectedProvider provider.Provider,
+	providers *provider.Registry,
+	configureNetworkProxy NetworkProxyConfigurationFunc,
+	task *session,
+) error {
 	loadedConfig, err := commandconfig.LoadWithPath(cmd, providers)
 	if err != nil {
 		return err
@@ -80,6 +99,11 @@ func RunProvider(
 	mounts, err := configuration.MountsForProvider(selectedProvider.Name())
 	if err != nil {
 		return fmt.Errorf("get mounts for provider %q: %w", selectedProvider.Name(), err)
+	}
+	if task != nil {
+		if err := task.checkSettings(configuration, selectedProvider.Name(), mounts); err != nil {
+			return err
+		}
 	}
 	environment, err := configuration.Providers[selectedProvider.Name()].Environment()
 	if err != nil {
@@ -106,6 +130,10 @@ func RunProvider(
 		_ = dockerClient.Close()
 	}()
 
+	buildOutput := cmd.OutOrStdout()
+	if task != nil {
+		buildOutput = cmd.ErrOrStderr()
+	}
 	if err := ensureProviderImage(
 		cmd.Context(),
 		dockerClient,
@@ -113,46 +141,30 @@ func RunProvider(
 		recipe,
 		imageReference,
 		selectedProvider.Name(),
-		cmd.OutOrStdout(),
+		buildOutput,
 	); err != nil {
 		return err
 	}
 
-	workingDirectory, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("get current directory: %w", err)
-	}
-	containerWorkspaceDirectory, err := projectWorkspaceDirectory(loadedConfig.FilePath)
-	if err != nil {
-		return err
-	}
-	stateDirectory, err := providerStateDirectory(selectedProvider.Name())
-	if err != nil {
-		return err
-	}
-	containerUser, err := currentUserIdentity()
+	request, err := providerRequest(
+		cmd,
+		selectedProvider,
+		loadedConfig,
+		configureNetworkProxy,
+		command,
+		environment,
+		imageReference,
+		mounts,
+	)
 	if err != nil {
 		return err
 	}
-	networkProxy, err := configureNetworkProxy(configuration, selectedProvider.Name())
-	if err != nil {
-		return err
+	var runErr error
+	if task != nil {
+		runErr = task.run(cmd, dockerClient, loadedConfig.FilePath, request)
+	} else {
+		runErr = dockerClient.Run(cmd.Context(), request)
 	}
-
-	runErr := dockerClient.Run(cmd.Context(), docker.RunRequest{
-		Command:            command,
-		Env:                environment,
-		Image:              imageReference,
-		Input:              cmd.InOrStdin(),
-		Mounts:             dockerMounts(mounts),
-		NetworkProxy:       networkProxy,
-		Output:             cmd.OutOrStdout(),
-		PullImage:          false,
-		StateDirectory:     stateDirectory,
-		User:               containerUser,
-		WorkingDirectory:   workingDirectory,
-		WorkspaceDirectory: containerWorkspaceDirectory,
-	})
 	if err := preparedcache.Record(
 		loadedConfig.FilePath,
 		selectedProvider.Name(),
@@ -274,4 +286,51 @@ func isProviderNamePathComponent(name string) bool {
 		name != "." &&
 		name != ".." &&
 		!strings.ContainsAny(name, "/\\")
+}
+
+func providerRequest(
+	cmd *cobra.Command,
+	selectedProvider provider.Provider,
+	loadedConfig commandconfig.LoadedConfig,
+	configureNetworkProxy NetworkProxyConfigurationFunc,
+	command, environment []string,
+	imageReference string,
+	mounts []config.Mount,
+) (docker.RunRequest, error) {
+	configuration := loadedConfig.Configuration
+	workingDirectory, err := os.Getwd()
+	if err != nil {
+		return docker.RunRequest{}, fmt.Errorf("get current directory: %w", err)
+	}
+	containerWorkspaceDirectory, err := projectWorkspaceDirectory(loadedConfig.FilePath)
+	if err != nil {
+		return docker.RunRequest{}, err
+	}
+	stateDirectory, err := providerStateDirectory(selectedProvider.Name())
+	if err != nil {
+		return docker.RunRequest{}, err
+	}
+	containerUser, err := currentUserIdentity()
+	if err != nil {
+		return docker.RunRequest{}, err
+	}
+	networkProxy, err := configureNetworkProxy(configuration, selectedProvider.Name())
+	if err != nil {
+		return docker.RunRequest{}, err
+	}
+
+	return docker.RunRequest{
+		Command:            command,
+		Env:                environment,
+		Image:              imageReference,
+		Input:              cmd.InOrStdin(),
+		Mounts:             dockerMounts(mounts),
+		NetworkProxy:       networkProxy,
+		Output:             cmd.OutOrStdout(),
+		PullImage:          false,
+		StateDirectory:     stateDirectory,
+		User:               containerUser,
+		WorkingDirectory:   workingDirectory,
+		WorkspaceDirectory: containerWorkspaceDirectory,
+	}, nil
 }

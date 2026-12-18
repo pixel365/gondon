@@ -74,3 +74,21 @@ func TestAllImageReferencesCollectsProjectIndexes(t *testing.T) {
 	assert.Contains(t, references.Current, cacheFirstImage)
 	assert.Contains(t, references.Current, cacheSecondImage)
 }
+
+func TestConcurrentRecord(t *testing.T) {
+	configFile := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(configFile, nil, 0600))
+	t.Setenv(stateHomeEnvironmentVariable, t.TempDir())
+	start := make(chan struct{})
+	result := make(chan error, 2)
+	for _, name := range []string{"claude", "codex"} {
+		go func() { <-start; result <- Record(configFile, name, cacheFirstImage) }()
+	}
+	close(start)
+	for range 2 {
+		require.NoError(t, <-result)
+	}
+	index, err := Load(configFile)
+	require.NoError(t, err)
+	require.Len(t, index.Providers, 2)
+}
