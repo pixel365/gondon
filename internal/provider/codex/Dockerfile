@@ -1,5 +1,5 @@
 # renovate: datasource=npm depName=@openai/codex
-ARG CODEX_VERSION=0.179.0
+ARG CODEX_VERSION=0.180.0
 
 RUN --mount=type=cache,id=gondon-npm,target=/root/.npm \
     npm install --global --cache /root/.npm @openai/codex@${CODEX_VERSION}
